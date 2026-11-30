@@ -1209,7 +1209,8 @@ _TAG_TAIL = re.compile(r"(_br|_ams|_temp)$", re.I)
 
 
 def _stem_key(name: str) -> str:
-    """'test_br.csv' → 'test' — 앱이 붙이는 _br/_ams/_temp 를 떼고 비교 (같은 측정 짝 찾기)."""
+    """'test_br.csv' → 'test' — _br/_ams/_temp 를 떼고 비교 (같은 측정 짝 찾기).
+    지금은 파일 이름을 바꾸지 않지만, 예전 버전이 붙여 둔 이름도 짝을 찾을 수 있게."""
     return _TAG_TAIL.sub("", Path(name).stem.lower())
 
 
@@ -1696,9 +1697,7 @@ def set_case_files(req: CaseFilesReq):
     if req.case not in s.get("case_files", {}):
         raise HTTPException(404, f"케이스 없음: {req.case}")
     case_dir = Path(s["category_path"]) / req.case
-    ren = s.get("renamed", {}).get(req.case, {})     # Merge 가 _br 등을 붙여 이름을 바꿨으면 화면의 옛 이름을 새 이름으로
-    ov = {ren.get(Path(str(k)).name, Path(str(k)).name): (v if v in _SRC_KEYS else None)
-          for k, v in (req.overrides or {}).items()}
+    ov = {Path(str(k)).name: (v if v in _SRC_KEYS else None) for k, v in (req.overrides or {}).items()}
     s.setdefault("overrides", {})[req.case] = ov
     if req.multi in ("auto", "concat", "separate"):
         s.setdefault("multi", {})[req.case] = req.multi
@@ -1776,13 +1775,12 @@ def ams_dat_learn(req: AmsLearnReq):
     if not s:
         raise HTTPException(404, "세션 없음 — 케이스를 다시 확정하세요")
     case_dir = Path(s["category_path"]) / req.case
-    ren = s.get("renamed", {}).get(req.case, {})
-    dat = case_dir / ren.get(Path(req.dat).name, Path(req.dat).name)
+    dat = case_dir / Path(req.dat).name
     if not dat.is_file():
         raise HTTPException(404, f".dat 파일 없음: {req.dat}")
     cp = Path(str(req.csv).strip().strip('"'))
     if not cp.is_absolute():
-        cp = case_dir / ren.get(cp.name, cp.name)
+        cp = case_dir / cp.name
     if not cp.is_file():
         raise HTTPException(404, f"CSV 파일 없음: {req.csv}")
     fr = DEFAULT_CFG.get("file_rules", {})
@@ -2165,7 +2163,6 @@ def _run_merge(sid: str, cfg: dict, var_settings: dict | None = None):
         from calculator import run_stage1
         from postprocessor import run_postprocessing
         from config import get_column_mapping, get_selected_columns
-        from io_handler import rename_files_in_folder
 
         # 사용 소스 확인
         sources = cfg["processing"].get("data_sources", ["BR", "AMS", "MX100"])
@@ -2211,13 +2208,9 @@ def _run_merge(sid: str, cfg: dict, var_settings: dict | None = None):
         plans = []
         for case_name in case_files:
             case_dir = category / case_name
-            ren = rename_files_in_folder(str(case_dir)) or {}
-            ov = {ren.get(k, k): v for k, v in (s.get("overrides", {}).get(case_name) or {}).items()}
-            pr = {ren.get(k, k): ren.get(v, v) for k, v in (s.get("pairs", {}).get(case_name) or {}).items()}
-            if ren:
-                s.setdefault("overrides", {})[case_name] = ov
-                s.setdefault("pairs", {})[case_name] = pr
-                s.setdefault("renamed", {}).setdefault(case_name, {}).update(ren)
+            # 원본 파일 이름은 그대로 둠 (예전에는 여기서 BR .csv → _br.csv, MX100 .xls → _temp.xls 로 바꿨음)
+            ov = s.get("overrides", {}).get(case_name) or {}
+            pr = s.get("pairs", {}).get(case_name) or {}
             cf = _case_entries(case_dir, cfg.get("file_rules"), sources, ov, pr)[0]
             s["case_files"][case_name] = cf
             ref_eff, ref_key = _ref_source(cf, dt, sources)

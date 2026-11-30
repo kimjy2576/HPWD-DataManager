@@ -9,7 +9,7 @@ import time
 
 from config import load_config, get_column_mapping, get_selected_columns
 from io_handler import (
-    rename_files_in_folder, find_files, read_source_files, save_merged,
+    find_files, read_source_files, save_merged,
 )
 from preprocessor import (
     preprocess_blackrose, preprocess_ams, preprocess_mx100,
@@ -84,7 +84,6 @@ def process_case(
 ) -> list[str]:
     """케이스 폴더 내 모든 파일 세트 처리."""
     data_path = os.path.join(category_path, case_name)
-    rename_files_in_folder(data_path)
 
     files = find_files(data_path)
     data_time = cfg["processing"]["data_time"]

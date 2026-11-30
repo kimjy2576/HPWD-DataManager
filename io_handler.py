@@ -1,9 +1,8 @@
 """
-io_handler.py — 파일 탐색, 읽기, 쓰기, 이름 변환
+io_handler.py — 파일 탐색, 읽기, 쓰기 (원본 파일 이름은 바꾸지 않음)
 """
 import os
 import re
-import glob
 import pandas as pd
 
 
@@ -26,59 +25,24 @@ def ams_by_name(filename: str) -> bool:
 # ──────────────────────────────────────────────
 def find_files(data_path: str) -> dict:
     """
-    data_path 안의 AMS / BlackRose / MX100 파일 경로 리스트를 반환한다.
+    data_path 안의 AMS / BlackRose / MX100 파일 경로 리스트를 반환한다 (파일 이름은 바꾸지 않음).
+      AMS   = 이름에 AMS 가 들어간 .csv (예전 *_ams.csv 포함)
+      BR    = 나머지 .csv
+      MX100 = .xls / .xlsx
+    결과 파일(_merged·_calc·_formula·_result)은 제외.
     Returns:
         {"ams": [...], "br": [...], "mx100": [...]}
     """
+    gen = ("merged", "calc", "formula", "result", ".cache")
+    names = sorted(f for f in os.listdir(data_path)
+                   if os.path.isfile(os.path.join(data_path, f)) and not any(t in f.lower() for t in gen))
+    full = lambda f: os.path.join(data_path, f)
+    ams = [f for f in names if f.lower().endswith(".csv") and (ams_by_name(f) or "_ams" in f.lower())]
     return {
-        "ams":   sorted(glob.glob(os.path.join(data_path, "*_ams.csv"))),
-        "br":    sorted(glob.glob(os.path.join(data_path, "*_br.csv"))),
-        "mx100": sorted(glob.glob(os.path.join(data_path, "*_temp.*"))),
+        "ams":   [full(f) for f in ams],
+        "br":    [full(f) for f in names if f.lower().endswith(".csv") and f not in ams],
+        "mx100": [full(f) for f in names if f.lower().endswith((".xls", ".xlsx"))],
     }
-
-
-# ──────────────────────────────────────────────
-#  파일명 자동 변환  (_br / _temp 접미사 부여)
-# ──────────────────────────────────────────────
-def rename_files_in_folder(folder_path: str) -> dict:
-    """
-    폴더 내 .csv → _br.csv, .xls → _temp.xls 로 이름 변경.
-    - 이미 BR/_br 또는 MX100/_temp 파일이 존재하면 변환하지 않음
-    - _merged, _calc, _formula, _result 파일은 절대 변환하지 않음
-    - 이름에 AMS 가 있는 파일(AMS_log.csv 등)은 AMS 로 쓰이므로 변환하지 않음
-    반환: {원래 이름: 새 이름} (케이스 파일 선택을 바뀐 이름에 맞추는 데 사용)
-    """
-    renamed = {}
-    files = os.listdir(folder_path)
-    files_lower = [f.lower() for f in files]
-
-    # 이미 분류된 파일이 있으면 변환 불필요
-    has_br = any(f.endswith("_br.csv") for f in files_lower)
-    has_mx = any(f.endswith("_temp.xls") or f.endswith("_temp.xlsx") for f in files_lower)
-
-    for filename in files:
-        filepath = os.path.join(folder_path, filename)
-        if not os.path.isfile(filepath):
-            continue
-
-        name, ext = os.path.splitext(filename)
-        nl = name.lower()
-
-        # 생성 파일은 절대 변환하지 않음
-        if any(tag in nl for tag in ["merged", "calc", "formula", "result", ".cache"]):
-            continue
-
-        new_name = None
-        if ext.lower() == ".csv" and not has_br and not nl.endswith("_br") and "_ams" not in nl \
-                and not ams_by_name(filename):
-            new_name = f"{name}_br{ext}"
-        elif ext.lower() in (".xls", ".xlsx") and not has_mx and not nl.endswith("_temp"):
-            new_name = f"{name}_temp{ext}"
-
-        if new_name:
-            os.replace(filepath, os.path.join(folder_path, new_name))
-            renamed[filename] = new_name
-    return renamed
 
 
 # ──────────────────────────────────────────────
