@@ -817,6 +817,32 @@ def _lookup_source(out_name):
     return None
 
 
+def _merged_name(case_name, n):
+    """Merge 결과 이름 = 케이스(폴더) 이름 그대로 + _n_merged.csv (n = 그 케이스의 병합 회차).
+    예전에는 폴더 이름의 앞 9칸('_' 기준)만 써서, 앞 9칸이 같은 폴더(같은 조건의 1차·2차 …)를
+    여러 개 고르면 결과가 모두 한 이름이 되어 서로 덮어썼음 (calc 도 마찬가지)."""
+    return f"{case_name}_{n}_merged.csv"
+
+
+def _old_merged_name(case_name, n):
+    """예전 이름 규칙 (폴더 이름 앞 9칸) — 남아 있는 예전 파일 안내용."""
+    return "_".join(str(case_name).split("_")[:9]) + f"_{n}_merged.csv"
+
+
+def _guess_case_dir(fn, s):
+    """_sources.json 에 없는 merged 파일의 원본(케이스) 폴더 — 이름 앞부분이 폴더 이름과 정확히 같을 때만.
+    (예전처럼 앞 10글자만 보면 이름이 비슷한 폴더끼리 맨 위 폴더로 몰림) 못 정하면 None."""
+    cat = s.get("category_path")
+    if not cat:
+        return None
+    base = re.sub(r"_\d+_merged\.csv$", "", Path(str(fn)).name)
+    names = list(s.get("case_files", {}))
+    hit = [c for c in names if base in (c, c.replace(" ", "_"))]
+    if not hit:   # 예전 이름 (폴더 이름 앞 9칸) — 그 이름이 한 폴더만 가리킬 때만
+        hit = [c for c in names if base == "_".join(c.split("_")[:9])]
+    return Path(cat) / hit[0] if len(hit) == 1 else None
+
+
 # ══════════════════════════════════════════════
 #  results 폴더 트리 — 하위 폴더(= Visualization 의 폴더) 지원
 #  파일은 지금처럼 '파일 이름'으로 주고받고, 서버가 results 아래 실제 위치를 찾는다.
@@ -2217,7 +2243,7 @@ def _run_merge(sid: str, cfg: dict, var_settings: dict | None = None):
                 _log(sid, f"     {m}")
             plans.append((case_name, case_dir, cf, ref_eff, runs))
         total = sum(len(p[4]) for p in plans)
-        done, results = 0, []
+        done, results, old_seen = 0, [], set()
 
         for case_name, case_dir, cf, ref_eff, runs in plans:
             n = len(runs)
@@ -2364,11 +2390,23 @@ def _run_merge(sid: str, cfg: dict, var_settings: dict | None = None):
                             _log(sid, f"  ⚠️ 값이 전부 비어 있는 추가 변수: {', '.join(empty[:10])} "
                                       f"(문자 값은 숫자로 바뀌지 않아 빈 값이 됨)")
 
-                # _merged.csv 저장 (한번 쓰고 복사)
+                # _merged.csv 저장 (한번 쓰고 복사) — 이름 = 케이스 폴더 이름 그대로
                 t1 = time.perf_counter()
-                parts = case_name.split("_")[:9]
-                prefix = "_".join(parts)
-                out_name = f"{prefix}_{i+1}_merged.csv"
+                out_name = _merged_name(case_name, i + 1)
+                if out_name in results:   # 같은 이름이 이번 Merge 에 이미 있음 (있으면 안 되지만, 덮어쓰지 않게)
+                    k_ = 2
+                    while _merged_name(f"{case_name}({k_})", i + 1) in results:
+                        k_ += 1
+                    out_name = _merged_name(f"{case_name}({k_})", i + 1)
+                    _log(sid, f"  ⚠️ 같은 이름의 결과가 이미 있어 '{out_name}' 으로 저장")
+                old_name = _old_merged_name(case_name, i + 1)
+                if old_name != out_name and old_name not in old_seen:
+                    old_seen.add(old_name)
+                    left = [w for w, f_ in (("결과 폴더", _res_find(old_name)), ("원본 폴더", case_dir / old_name))
+                            if f_ is not None and Path(f_).exists()]
+                    if left:
+                        _log(sid, f"  ℹ️ 예전 이름(폴더 이름 앞 9칸) 파일 '{old_name}' 이 {'·'.join(left)}에 남아 있음 — "
+                                  f"앞 9칸이 같은 다른 케이스와 덮어써졌을 수 있으니 확인 후 지우세요 (새 이름: {out_name})")
                 result_path = _res_target(out_name)   # 같은 이름이 하위 폴더에 있으면 그 자리에 덮어씀
 
                 if not _save_csv_verified(merged, result_path, sid, "결과 폴더"):
@@ -2744,15 +2782,10 @@ def _run_calc(sid: str, cfg: dict, source_files: list[str],
             if not _save_csv_verified(df_calc, calc_path, sid, "결과 폴더"):
                 raise IOError(f"결과 저장 실패: {calc_path}")
 
-            # 원본 폴더 결정: _sources.json 우선, 없으면 기존 휴리스틱
+            # 원본 폴더 결정: _sources.json 우선, 없으면 이름이 폴더 이름과 정확히 같은 케이스
             case_dir = _lookup_source(fn)
             if case_dir is None:
-                cat_path = s.get("category_path")
-                if cat_path:
-                    for case_name in s.get("case_files", {}):
-                        if case_name.replace(" ", "_") in fn or fn.startswith(case_name[:10]):
-                            case_dir = Path(cat_path) / case_name
-                            break
+                case_dir = _guess_case_dir(fn, s)
             if case_dir is not None:
                 _copy_verified(calc_path, Path(case_dir) / out_name, sid)
             else:

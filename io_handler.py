@@ -173,9 +173,8 @@ def save_merged(
     case_name: str,
     numbering: int,
 ) -> str:
-    """병합 결과를 CSV로 저장하고 저장 경로를 반환한다."""
-    parts = case_name.split("_")[:9]
-    prefix = "_".join(parts) + f"_{numbering}"
-    out_path = os.path.join(data_path, f"{prefix}_merged.csv")
+    """병합 결과를 CSV로 저장하고 저장 경로를 반환한다.
+    이름 = 케이스(폴더) 이름 그대로 + _n_merged.csv (예전처럼 앞 9칸만 쓰면 비슷한 이름의 폴더끼리 덮어씀)."""
+    out_path = os.path.join(data_path, f"{case_name}_{numbering}_merged.csv")
     df.to_csv(out_path, index=False)
     return out_path
