@@ -2023,7 +2023,7 @@ return(<div>
   <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} labels={vwLabels} setVarLabel={setVarLabel} clearLabels={()=>saveLabels({})} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
   <div style={{display:sub==='psych'?'block':'none'}}><VwPsych cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode}/></div>
   <div style={{display:sub==='ph'?'block':'none'}}><VwPh cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} cfg={cfg}/></div>
-  <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} chartW={chartW} dragMode={dragMode} cfg={cfg}/></div>
+  <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} dragMode={dragMode} cfg={cfg}/></div>
   <div style={{display:sub==='perf'?'block':'none'}}><VwPerf labels={vwLabels} cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
   </ErrorBound>
   </>}
@@ -2797,7 +2797,7 @@ const vwCopy=t=>{try{if(navigator.clipboard&&window.isSecureContext)return navig
   try{document.execCommand('copy')}catch{}document.body.removeChild(ta);return Promise.resolve()};
 const ENV_RUN_COLS=['HP_CompCurrentHz','Ctrl_Comp_Hz','HP_CompTargetHz','V1_Comp'];   // 압축기 운전 판정 (처음 있는 열 > 0)
 
-function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg,active}){
+function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,dragMode,cfg,active}){
   const patm=(+cfg?.environment?.patm||101.325)/100;
   const[env,setEnv]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('vw_env')||'null');
     if(v&&Array.isArray(v.pts))return{name:v.name||'',unit:v.unit||'bara',pts:v.pts.map(q=>[String(q[0]??''),String(q[1]??'')])}}catch{}
@@ -2880,6 +2880,15 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
     vis.forEach(a=>{for(let i=0;i<a.n;i++)if(a.st[i]===1||a.st[i]===2){X.push(a.xs[i]);Y.push(a.ys[i])}});
     if(!X.length)return null;const r=(A)=>{let lo=Math.min(...A),hi=Math.max(...A);const pd=Math.max((hi-lo)*.08,Math.abs(hi)*.02,.1);return[lo-pd,hi+pd]};
     return{x:r(X),y:r(Y)}},[poly,an,caseVis]);
+  const[envR,setEnvR]=useState(()=>{try{const v=parseFloat(localStorage.getItem('vw_env_ratio'));return isFinite(v)&&v>=0?v:1}catch{return 1}});
+  useEffect(()=>{try{localStorage.setItem('vw_env_ratio',String(envR))}catch{}},[envR]);
+  const colRef=useRef(null);const[cw,setCw]=useState(0);   // 오른쪽(그래프) 칸 폭
+  useEffect(()=>{const el=colRef.current;if(!el||typeof ResizeObserver==='undefined')return;
+    const ro=new ResizeObserver(()=>{const w=el.clientWidth;if(w>0)setCw(w)});ro.observe(el);return()=>ro.disconnect()},[]);
+  // 축 이름·범례·제목이 차지하는 바깥 여백 — 그린 뒤 재서, 그림 영역이 정확히 가로:세로 = envR 이 되게 폭을 맞춤
+  const padRef=useRef({dx:110,dy:150,n:0});const[padTick,setPadTick]=useState(0);
+  useEffect(()=>{padRef.current.n=0},[envR,chartH,cw,caseVis,cases,timeColor]);
+  const envW=envR>0?Math.max(240,Math.min(cw||1e9,Math.round((chartH-padRef.current.dy)*envR+padRef.current.dx))):0;
   const ref=useRef(null);
   useEffect(()=>{if(!active||!view.xy||!ref.current)return;
     const tr=[];
@@ -2907,7 +2916,7 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
       if(ik>=0)tr.push({x:[a.xs[ik]],y:[a.ys[ik]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{size:13,color:a.color,line:{width:a.st[ik]===2?3:2,color:a.st[ik]===2?'#151A21':'#fff'}},
         hovertemplate:`<b>${a.name}</b> ${a.T[ik].toFixed(2)} min<br>저압 %{x:.3f}<br>고압 %{y:.3f}${a.st[ik]===2?'<br><b>Envelope 밖</b>':''}<extra></extra>`});
     });
-    const fW=chartW>0?chartW:undefined;
+    const fW=envW||undefined;
     const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false});
     try{Plotly.react(ref.current,tr,{
       title:{text:'<b>압축기 압력 Envelope</b>'+(env.name?' — '+env.name:'')+(tCur!=null?` (t = ${tc.toFixed(1)} min)`:''),font:{size:14},y:.98,yanchor:'top'},
@@ -2916,9 +2925,12 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
       height:chartH,width:fW,margin:{t:60,b:60,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',
       legend:{orientation:'h',y:-.15,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},hovermode:'closest',
       dragmode:dragMode==='pan'?'pan':'zoom',uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
-    },{responsive:!fW,displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv:',er)}
-  },[active,view.xy,an,caseVis,poly,tc,tCur,timeColor,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,tMax,bounds,env.name,env.unit]);
-  // 고압 · 저압 시간 그래프 (따로, 시간축 공유) — 허용 범위 선 = 그 시각의 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소
+    },{responsive:!fW,displaylogo:false,scrollZoom:true}).then(gd=>{
+      if(!fW)return;const L=gd&&gd._fullLayout,sz=L&&L._size;if(!sz)return;
+      const dx=L.width-sz.w,dy=L.height-sz.h,P=padRef.current;
+      if((Math.abs(dx-P.dx)>1||Math.abs(dy-P.dy)>1)&&P.n<4){P.dx=dx;P.dy=dy;P.n++;setPadTick(t=>t+1)}}).catch(()=>{})}catch(er){console.error('VwEnv:',er)}
+  },[active,view.xy,an,caseVis,poly,tc,tCur,timeColor,lw,chartH,envW,padTick,dragMode,unitLb,xcol,ycol,tMax,bounds,env.name,env.unit]);
+  // 저압 · 고압 시간 그래프 (좌우 두 개, 시간축 같이 움직임) — 허용 범위 선 = 그 시각의 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소
   const ref2=useRef(null);
   useEffect(()=>{if(!active||!view.ts||!ref2.current)return;
     const tr=[],hasPoly=poly.length>=3;let limLeg=false;
@@ -2930,28 +2942,30 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
         else{hLo.push(null);hHi.push(null);lLo.push(null);lHi.push(null)}
         if(a.keep[i]){oT.push(a.T[i]);oH.push(a.ys[i]);oL.push(a.xs[i])}}
       const base={x:T,mode:'lines',legendgroup:a.key};
-      tr.push({...base,y:H,name:a.name,line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 고압 %{y:.3f}<extra></extra>`});
-      tr.push({...base,y:L,name:a.name,showlegend:false,xaxis:'x',yaxis:'y2',line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 저압 %{y:.3f}<extra></extra>`});
+      tr.push({...base,y:L,name:a.name,line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 저압 %{y:.3f}<extra></extra>`});
+      tr.push({...base,y:H,name:a.name,showlegend:false,xaxis:'x2',yaxis:'y2',line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 고압 %{y:.3f}<extra></extra>`});
       if(hasPoly&&view.lim){
-        const lim=(y,ax,lb,dash)=>tr.push({...base,y,yaxis:ax,name:'허용 범위 (Envelope)',showlegend:!limLeg&&(limLeg=true),legendgroup:'lim',
+        const lim=(y,k,lb,dash)=>tr.push({...base,y,xaxis:'x'+k,yaxis:'y'+k,name:'허용 범위 (Envelope)',showlegend:!limLeg&&(limLeg=true),legendgroup:'lim',
           line:{color:a.color,width:1,dash},opacity:.75,connectgaps:false,hovertemplate:`${a.name} ${lb} %{y:.3f}<extra></extra>`});
-        lim(hHi,'y','허용 최대','dash');lim(hLo,'y','허용 최소','dot');lim(lHi,'y2','허용 최대','dash');lim(lLo,'y2','허용 최소','dot')}
-      if(oT.length){tr.push({x:oT,y:oH,mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`});
-        tr.push({x:oT,y:oL,yaxis:'y2',mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`})}
+        lim(lHi,'','허용 최대','dash');lim(lLo,'','허용 최소','dot');lim(hHi,'2','허용 최대','dash');lim(hLo,'2','허용 최소','dot')}
+      if(oT.length){tr.push({x:oT,y:oL,mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`});
+        tr.push({x:oT,y:oH,xaxis:'x2',yaxis:'y2',mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`})}
     });
     const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false});
-    const cur=tCur!=null?[{type:'line',xref:'x',yref:'paper',x0:tc,x1:tc,y0:0,y1:1,line:{color:'#353D49',width:1.5,dash:'dot'}}]:[];
+    const cur=tCur!=null?['x','x2'].map(xr=>({type:'line',xref:xr,yref:'paper',x0:tc,x1:tc,y0:0,y1:1,line:{color:'#353D49',width:1.5,dash:'dot'}})):[];
+    const head=(t,xr)=>({text:t,xref:xr+' domain',yref:'paper',x:0,y:1,xanchor:'left',yanchor:'bottom',showarrow:false,font:{size:12,color:'#353D49'}});
     try{Plotly.react(ref2.current,tr,{
-      title:{text:'<b>고압 · 저압</b> — 시간에 따라 (점선 = 그때 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소)',font:{size:13},y:.985,yanchor:'top'},
-      grid:{rows:2,columns:1,pattern:'independent',roworder:'top to bottom'},
-      xaxis:{...ax('시간 [min]'),anchor:'y2'},yaxis:{...ax(`고압 · ${ycol} [${unitLb}]`),domain:[.55,1]},
-      yaxis2:{...ax(`저압 · ${xcol} [${unitLb}]`),domain:[0,.45],anchor:'x'},
-      shapes:cur,height:Math.max(420,Math.round(chartH*.8)),width:chartW>0?chartW:undefined,margin:{t:50,b:55,l:80,r:30},
+      title:{text:'<b>저압 · 고압</b> — 시간에 따라 (점선 = 그때 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소)',font:{size:13},y:.985,yanchor:'top'},
+      grid:{rows:1,columns:2,pattern:'independent',xgap:.22},
+      xaxis:{...ax('시간 [min]')},yaxis:{...ax(`저압 · ${xcol} [${unitLb}]`)},
+      xaxis2:{...ax('시간 [min]'),matches:'x'},yaxis2:{...ax(`고압 · ${ycol} [${unitLb}]`)},
+      annotations:[head(`<b>저압</b> · ${xcol}`,'x'),head(`<b>고압</b> · ${ycol}`,'x2')],
+      shapes:cur,height:Math.max(380,Math.round(chartH*.65)),margin:{t:70,b:55,l:80,r:30},
       paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',hovermode:'x unified',
-      legend:{orientation:'h',y:-.12,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},dragmode:dragMode==='pan'?'pan':'zoom',
+      legend:{orientation:'h',y:-.16,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},dragmode:dragMode==='pan'?'pan':'zoom',
       uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
-    },{responsive:!(chartW>0),displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv ts:',er)}
-  },[active,view,an,caseVis,poly,tc,tCur,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,env.unit]);
+    },{responsive:true,displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv ts:',er)}
+  },[active,view,an,caseVis,poly,tc,tCur,lw,chartH,dragMode,unitLb,xcol,ycol,env.unit]);
   // 이탈 표 (TSV 복사용)
   const edgeLb=(a,k)=>k<0?'-':`P${k+1}–P${(k+1)%poly.length+1}`;
   const backLb=x=>x.how==='back'?x.t1.toFixed(2):x.how==='stop'?`${x.t1.toFixed(2)} (압축기 정지)`:'돌아오지 않음 (데이터 끝)';
@@ -3026,15 +3040,27 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
         <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'var(--tx2)',marginTop:4}}>
           <input type="number" min="0" step="1" value={minSec} onChange={e=>setMinSec(Math.max(0,+e.target.value||0))} style={{width:52,fontSize:10,padding:'1px 4px'}}/>초 미만 이탈은 무시</div>
       </div>
-      <div style={box}>
-        <div style={ttl}>차트</div>
-        <div style={{display:'flex',gap:3}}>{[[500,'S'],[700,'M'],[900,'L'],[1200,'XL']].map(([h,lb])=><button key={h} className={`bt bs ${chartH===h?'on':''}`} onClick={()=>setChartH?.(h)} style={{padding:'2px 0',fontSize:9,flex:1}}>{lb}</button>)}</div>
+      <div style={box} className="env-size">
+        <div style={ttl}>차트 크기</div>
+        <div style={{display:'flex',gap:4,alignItems:'center',marginBottom:4}}>
+          <span style={{color:'var(--tx3)',fontSize:10,minWidth:50}}>높이</span>
+          <input type="range" min="300" max="1400" step="10" value={chartH} onChange={e=>setChartH?.(+e.target.value)} style={{flex:1,minWidth:0}}/>
+          <span style={{fontFamily:'var(--mono)',color:'var(--tx3)',fontSize:10,minWidth:46,textAlign:'right'}}>{chartH}px</span></div>
+        <div style={{display:'flex',gap:3,marginBottom:7}}>{[[500,'S'],[700,'M'],[900,'L'],[1200,'XL']].map(([h,lb])=><button key={h} className={`bt bs ${chartH===h?'on':''}`} onClick={()=>setChartH?.(h)} style={{padding:'2px 0',fontSize:9,flex:1}}>{lb}</button>)}</div>
+        <div style={{display:'flex',gap:4,alignItems:'center',marginBottom:4}}>
+          <span title="Envelope 그림의 폭 = 그림 영역(축 안쪽) 가로 : 세로" style={{color:'var(--tx3)',fontSize:10,minWidth:50}}>Envelope 폭</span>
+          <input className="env-wr" type="range" min="0.5" max="3" step="0.05" value={envR>0?envR:3} onChange={e=>setEnvR(+e.target.value)} style={{flex:1,minWidth:0}}/>
+          <span style={{fontFamily:'var(--mono)',color:'var(--tx3)',fontSize:10,minWidth:46,textAlign:'right'}}>{envR>0?`${envR.toFixed(2)}:1`:'가득'}</span></div>
+        <div style={{display:'flex',gap:3}}>{[[1,'정사각'],[4/3,'4:3'],[16/9,'16:9'],[0,'화면 가득']].map(([r,lb])=>
+          <button key={lb} className={`bt bs ${Math.abs(envR-r)<.005?'on':''}`} onClick={()=>setEnvR(r)} style={{padding:'2px 0',fontSize:9,flex:1}}>{lb}</button>)}</div>
+        <div className="env-wnote" style={{fontSize:9,color:'var(--tx3)',marginTop:4,lineHeight:1.45}}>
+          {envR>0?`그림 영역 가로 : 세로 = ${envR.toFixed(2)} : 1 → 폭 ${envW}px${cw&&envW>=cw?' (화면 폭까지)':''}`:'Envelope 폭 = 화면 가득'} · 저압 · 고압 시간 그래프는 화면 폭에 맞춤</div>
       </div>
     </div>
-    <div>
+    <div ref={colRef} style={{minWidth:0}}>
       <div className="env-views" style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap',marginBottom:6,fontSize:12}}>
         <span style={{fontWeight:600,color:'var(--tx2)'}}>그래프</span>
-        {[['xy','Envelope (저압–고압 자취)'],['ts','고압 · 저압 시간 그래프 (따로)'],['lim','허용 범위 선']].map(([k,lb])=>
+        {[['xy','Envelope (저압–고압 자취)'],['ts','저압 · 고압 시간 그래프 (좌우)'],['lim','허용 범위 선']].map(([k,lb])=>
           <label key={k} style={{display:'flex',alignItems:'center',gap:5,cursor:'pointer',color:k==='lim'&&!view.ts?'var(--tx3)':'var(--tx)'}}>
             <input type="checkbox" checked={!!view[k]} disabled={k==='lim'&&!view.ts} onChange={e=>setView(v=>{const n={...v,[k]:e.target.checked};if(!n.xy&&!n.ts)n[k==='xy'?'ts':'xy']=true;return n})} style={{accentColor:'var(--teal)'}}/>{lb}</label>)}
       </div>
