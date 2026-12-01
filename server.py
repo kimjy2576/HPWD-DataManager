@@ -799,22 +799,28 @@ def _record_source(out_name, src_dir):
         print(f"  [sources] 기록 실패: {e}")
 
 
+_OUT_TAIL = re.compile(r"(_calc_formula|_merged_formula|_formula|_calc|_merged)\.csv$", re.I)
+
+
+def _source_of(name, sources):
+    """결과 파일의 원본 케이스 폴더 (문자열, 없으면 None).
+    _sources.json 에 그 이름이 없으면 같은 측정(앞부분이 같은)의 merged → calc → formula 기록을 씀
+    — calc·formula 는 예전에 기록하지 않아서, merged 와 원본 폴더가 달라 보였음 (Visualization 에서 다른 케이스로 갈라짐)."""
+    if name in sources:
+        return sources[name]
+    base = _OUT_TAIL.sub("", name)
+    if base == name:
+        return None
+    for suf in ("_merged.csv", "_calc.csv", "_calc_formula.csv", "_merged_formula.csv", "_formula.csv"):
+        if base + suf in sources:
+            return sources[base + suf]
+    return None
+
+
 def _lookup_source(out_name):
     """_sources.json 에서 원본 폴더를 조회 (없으면 None)."""
-    import json
-    meta = RESULT_DIR / "_sources.json"
-    if not meta.exists():
-        return None
-    try:
-        data = json.loads(meta.read_text("utf-8"))
-    except Exception:
-        return None
-    for key in (out_name,
-                out_name.replace("_calc.csv", "_merged.csv"),
-                out_name.replace("_formula.csv", "_merged.csv")):
-        if key in data:
-            return Path(data[key])
-    return None
+    sd = _source_of(out_name, _sources_load())
+    return Path(sd) if sd else None
 
 
 def _merged_name(case_name, n):
@@ -2709,13 +2715,19 @@ def _run_calc(sid: str, cfg: dict, source_files: list[str],
                 # 그 자체로 Calc 변수인 열(예: Heatpump_CompTemp, T_Comp_Out)은 다른 키로 매핑돼도 이름을 바꾸지 않고 복사
                 as_is = ({c for k, c in var_map.items() if k == c} | {v["key"] for v in CALC_VARIABLES}
                          | {"Heatpump_CompTemp"})
-                rename_dict, copies = {}, {}
+                rename_dict, copies, kept = {}, {}, []
                 for calc_var, merged_col in var_map.items():
                     if merged_col in df.columns and calc_var != merged_col:
-                        if merged_col in as_is or merged_col in rename_dict:
+                        if calc_var in df.columns:
+                            # 이 파일엔 그 이름이 이미 있음 → 그대로 둠 (복사 쪽과 같은 규칙).
+                            # 예전에는 이름만 바꿔 같은 이름의 열이 두 개 생기고 계산이 멈췄음
+                            kept.append(f"{calc_var}(← {merged_col} 안 씀)")
+                        elif merged_col in as_is or merged_col in rename_dict:
                             copies[calc_var] = merged_col
                         else:
                             rename_dict[merged_col] = calc_var
+                if kept:
+                    _log(sid, f"  변수 매핑: 파일에 이미 있는 이름은 그대로 사용 — {', '.join(kept)}")
                 for calc_var, merged_col in copies.items():
                     if calc_var not in df.columns:
                         df[calc_var] = df[merged_col]
@@ -2781,6 +2793,7 @@ def _run_calc(sid: str, cfg: dict, source_files: list[str],
                 case_dir = _guess_case_dir(fn, s)
             if case_dir is not None:
                 _copy_verified(calc_path, Path(case_dir) / out_name, sid)
+                _record_source(out_name, case_dir)   # calc 도 원본 폴더 기록 (Visualization 케이스 묶음·이름 변경)
             else:
                 _log(sid, f"  ⚠️ 원본 폴더를 찾지 못해 결과 폴더에만 저장: {out_name}")
 
@@ -3185,7 +3198,7 @@ def list_results():
         out.append({"name": f.name, "size": f.stat().st_size,
                     "type": "merged" if "_merged" in f.name else "formula" if "_formula" in f.name
                             else "calc" if "_calc" in f.name else "other",
-                    "source_dir": sources.get(f.name, ""),
+                    "source_dir": _source_of(f.name, sources) or "",   # calc·formula 는 같은 측정의 merged 기록
                     "folder": _res_folder_of(f),
                     "dup": seen[k] > 1})   # 같은 이름이 다른 폴더에도 있음 (탐색기로 복사한 경우 등)
     return out
@@ -3395,9 +3408,11 @@ def rename_result_files(req: ResRenameReq):
         raise HTTPException(500, f"{old}: 이름 변경 실패 — {e}")
 
     sources = _sources_load()
+    src0 = {old: _source_of(old, sources) for _, _, old, _ in done}   # 바꾸기 전 표로 (calc 는 merged 기록)
     copies = []
     for _, _, old, new in done:
-        sd = sources.pop(old, None)
+        sources.pop(old, None)
+        sd = src0.get(old)
         if sd is None:
             continue
         sources[new] = sd

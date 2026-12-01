@@ -1507,48 +1507,32 @@ const loadData=async()=>{if(!selFiles.size)return;setLoading(true);setLoadMsg(''
   }else if(mergeMode==='each'){
     for(const fn of orderedSel)groups.set(fn.replace(/\.csv$/,''),[fn]);
   }else{
-    // auto: 1차 source_dir, 2차 base명으로 그룹핑
+    // auto: 같은 폴더(Visualization 폴더) 안에서 _merged/_calc/_formula 앞부분(base)이 같은 파일 = 한 케이스
+    //   → 파일 목록에서 한 케이스로 묶여 보이는 것과 같음 (merged + calc 가 두 케이스로 갈라지지 않게).
+    //   예전에는 원본 폴더 기록(source_dir)이 있는 merged 와 기록이 없던 calc 가 다른 케이스로 갈라졌음.
     const fileInfo=new Map();files.forEach(f=>fileInfo.set(f.name,f));
-    const getBase=fn=>fn.replace(/_calc_formula\.csv$/,'').replace(/_formula\.csv$/,'').replace(/_calc\.csv$/,'').replace(/_merged\.csv$/,'').replace(/\.csv$/,'');
-    const baseMap=new Map(); // groupKey → [fn]
+    const SEP='\u0000',keyOf=f=>(f?.folder||'')+SEP+vwBase(f?.name||'');
+    const baseMap=new Map(); // 폴더+base → [fn]
     for(const fn of orderedSel){
-      const f=fileInfo.get(fn);
-      let key;
-      if(f?.source_dir){
-        key='dir:'+f.source_dir;
-      }else{
-        key='base:'+getBase(fn);
-      }
-      if(!baseMap.has(key))baseMap.set(key,[]);
-      baseMap.get(key).push(fn);
+      const k=keyOf(fileInfo.get(fn)||{name:fn});
+      if(!baseMap.has(k))baseMap.set(k,[]);
+      baseMap.get(k).push(fn);
     }
-    // 자동으로 매칭되는 formula 파일 포함 (선택 안 했어도)
-    for(const[key,fns] of baseMap){
-      if(key.startsWith('base:')){
-        const base=key.slice(5);
-        files.forEach(f=>{
-          if(f.name.includes('_formula')&&getBase(f.name)===base&&!fns.includes(f.name)){
-            fns.push(f.name);
-          }
-        });
-      }
-    }
-    for(const[key,fns] of baseMap){
-      // 그룹명: 폴더명 또는 base명
-      let gn;
-      if(key.startsWith('dir:')){
-        const dir=key.slice(4);
-        const dirName=dir.split(/[\\/]/).pop();
-        // Merge 가 붙인 기본 이름({원본 폴더명}_{n})이면 원본 폴더명을 케이스명으로 (기존 동작),
-        // 사용자가 파일 이름을 바꿨으면 바꾼 이름을 케이스명으로 → 그래프 범례에도 새 이름이 보임
-        const pre=dirName.split('_').slice(0,9).join('_');
-        const bs=[...new Set(fns.map(getBase))];
-        const isDefault=b=>b===pre||(b.startsWith(pre+'_')&&/^\d+$/.test(b.slice(pre.length+1)));
-        gn=(bs.length===1&&!isDefault(bs[0]))?bs[0]:dirName;
-      }else{
-        gn=key.slice(5); // 'base:' 제거
-      }
-      if(baseMap.size>1&&groups.has(gn))gn+='_'+(groups.size+1);
+    // 같은 케이스의 formula 파일은 선택 안 했어도 포함
+    for(const[k,fns] of baseMap)
+      files.forEach(f=>{if(/_formula\.csv$/i.test(f.name)&&keyOf(f)===k&&!fns.includes(f.name))fns.push(f.name)});
+    // 케이스 이름: Merge 가 붙인 기본 이름({원본 폴더명}_{n}, 예전엔 폴더명 앞 9칸 + _n)이면 원본 폴더명,
+    //   사용자가 이름을 바꿨거나 한 원본 폴더에서 여러 번 병합했으면(_1, _2 …) 파일 앞부분 → 그래프 범례에 그대로
+    const dirOf=fns=>{for(const fn of fns){const sd=fileInfo.get(fn)?.source_dir;if(sd)return sd}return''};
+    const perDir={};for(const fns of baseMap.values()){const d=dirOf(fns);if(d)perDir[d]=(perDir[d]||0)+1}
+    for(const[k,fns] of baseMap){
+      const folder=k.slice(0,k.indexOf(SEP)),base=k.slice(k.indexOf(SEP)+1);
+      const dir=dirOf(fns),dirName=dir?dir.split(/[\\/]/).pop():'';
+      const isDefault=b=>[dirName,dirName.split('_').slice(0,9).join('_')].some(pre=>pre&&(b===pre||(b.startsWith(pre+'_')&&/^\d+$/.test(b.slice(pre.length+1)))));
+      const gn0=dir&&perDir[dir]===1&&isDefault(base)?dirName:base;
+      let gn=gn0,n=2;
+      if(groups.has(gn)&&folder)gn=`${gn0} (${folder.split('/').pop()})`;   // 다른 폴더의 같은 이름
+      while(groups.has(gn))gn=`${gn0} (${n++})`;
       groups.set(gn,fns);
     }
   }
@@ -2030,7 +2014,17 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
       return[...s].filter(k=>!derived.has(k)&&!(VW_ALIAS_SRC[k]&&s.has(VW_ALIAS_SRC[k])));
     }
     // 표준 모드: 라벨(VL) 기준 가나다 정렬 (예전 파일의 T_Comp_Body 는 Heatpump_CompTemp 복사본이라 원본이 있으면 숨김)
-    return[...s].filter(k=>!(k==='T_Comp_Body'&&s.has('Heatpump_CompTemp'))).sort((a,b)=>(VL[a]||a).localeCompare(VL[b]||b,'ko'));
+    // 같은 값의 사본도 숨김 — 같은 이름이 두 번 보이지 않게 (값이 하나라도 다르면 둘 다 보임)
+    //   · Calc 가 예전 프로그램 호환으로 만든 T_*_ref (T_Comp_In_ref = T_Comp_In …)
+    //   · AMS 이름(Heatpump_DuctOutTemp 등) ↔ 그 값을 복사한 표준명(T_Air_Cond_Out 등) → AMS 이름 쪽을 숨김
+    const copyOf=k=>{const m=/^(T_(?:Comp|Cond|Eva)_(?:In|Out))_ref$/.exec(k);if(m)return m[1];
+      const st=VW_ALIAS_OF[k];return st&&st!=='T_Comp_Body'?st:null};
+    const sameIn=(k,o)=>cases.every(c=>{const A=c?.data?.[k];if(!A)return true;const B=c?.data?.[o];
+      if(!Array.isArray(B)||B.length!==A.length)return false;
+      for(let i=0;i<A.length;i++){const a=A[i],b=B[i];if(a==null||b==null?a!=b:Math.abs(a-b)>1e-6)return false}
+      return true});
+    return[...s].filter(k=>!(k==='T_Comp_Body'&&s.has('Heatpump_CompTemp'))&&!(copyOf(k)&&s.has(copyOf(k))&&sameIn(k,copyOf(k))))
+      .sort((a,b)=>(VL[a]||a).localeCompare(VL[b]||b,'ko'));
   },[cases,mode]);
   // 표시 이름 — 원본 모드에선 원본명을 앞에 두고 아는 의미를 덧붙임
   const lab=k=>{
