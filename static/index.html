@@ -1907,7 +1907,7 @@ return(<div>
 
   {cases.length>0&&<>
   {/* 서브탭 */}
-  <div style={{display:'flex',gap:3,marginBottom:10,background:'var(--bg3)',padding:3,borderRadius:'var(--r)'}}>{[['chart','개별선도'],['psych','습공기 선도'],['ph','P-h 선도'],['perf','성능 비교']].map(([k,lb])=>
+  <div style={{display:'flex',gap:3,marginBottom:10,background:'var(--bg3)',padding:3,borderRadius:'var(--r)'}}>{[['chart','개별선도'],['psych','습공기 선도'],['ph','P-h 선도'],['env','압력 Envelope'],['perf','성능 비교']].map(([k,lb])=>
     <button key={k} className={`tb ${sub===k?'on':''}`} onClick={()=>setSub(k)} style={sub!==k?{border:'1px solid var(--bd2)',background:'var(--bg)'}:{}}>{lb}</button>)}</div>
 
   {/* 공통 컨트롤 — 케이스 */}
@@ -1958,6 +1958,7 @@ return(<div>
   <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
   <div style={{display:sub==='psych'?'block':'none'}}><VwPsych cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode}/></div>
   <div style={{display:sub==='ph'?'block':'none'}}><VwPh cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} cfg={cfg}/></div>
+  <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} chartW={chartW} dragMode={dragMode} cfg={cfg}/></div>
   <div style={{display:sub==='perf'?'block':'none'}}><VwPerf cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
   </ErrorBound>
   </>}
@@ -2666,6 +2667,264 @@ function VwPsych({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setC
 }
 
 // ═══ Viewer: P-h 선도 ═══
+// ═══ 압력 Envelope 탭 ═══ — 압축기 보장 범위(저압·고압 점으로 그린 다각형) 위에 시간에 따른 고·저압 자취,
+// 벗어난 구간마다 벗어난 시각·돌아온 시각·걸린 시간. Envelope 은 서버에 이름 붙여 저장 (config/saves/envelope)
+const ENV_UNITS=[['bara','bar(a)'],['barg','bar(g)'],['MPa(a)','MPa(a)'],['MPa(g)','MPa(g)'],['kgf/cm2G','kgf/cm²(g)']];
+// 데이터 압력(barg) → Envelope 단위
+const envConv=(unit,patm)=>unit==='barg'?(g=>g):unit==='MPa(a)'?(g=>(g+patm)/10):unit==='MPa(g)'?(g=>g/10):unit==='kgf/cm2G'?(g=>g/0.980665):(g=>g+patm);
+const envSegDist=(px,py,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,L=dx*dx+dy*dy;let t=L?((px-ax)*dx+(py-ay)*dy)/L:0;t=Math.max(0,Math.min(1,t));
+  const ex=ax+t*dx-px,ey=ay+t*dy-py;return Math.sqrt(ex*ex+ey*ey)};
+// 가장 가까운 변 [거리, 변 번호 k (Pk+1–Pk+2)]
+const envEdge=(P,x,y)=>{let best=Infinity,k=-1;for(let i=0;i<P.length;i++){const j=(i+1)%P.length,d=envSegDist(x,y,P[i][0],P[i][1],P[j][0],P[j][1]);if(d<best){best=d;k=i}}return[best,k]};
+// 다각형 안(경계 포함)인지 — 점 순서대로 잇고 마지막 → 첫 점으로 닫음
+const envInside=(P,x,y)=>{const tol=1e-9*(1+Math.abs(x)+Math.abs(y));let ins=false;
+  for(let i=0,j=P.length-1;i<P.length;j=i++){const[xi,yi]=P[i],[xj,yj]=P[j];
+    if(envSegDist(x,y,xi,yi,xj,yj)<=tol)return true;
+    if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}
+  return ins};
+const fmtDur=s=>{if(s==null||!isFinite(s))return'-';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
+  return h?`${h}시간 ${m}분`:m?`${m}분 ${r}초`:`${r}초`};
+// 클립보드 복사 (http 로 접속하면 navigator.clipboard 가 없어서 예전 방식으로)
+const vwCopy=t=>{try{if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t)}catch{}
+  const ta=document.createElement('textarea');ta.value=t;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy')}catch{}document.body.removeChild(ta);return Promise.resolve()};
+const ENV_RUN_COLS=['HP_CompCurrentHz','Ctrl_Comp_Hz','HP_CompTargetHz','V1_Comp'];   // 압축기 운전 판정 (처음 있는 열 > 0)
+
+function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg,active}){
+  const patm=(+cfg?.environment?.patm||101.325)/100;
+  const[env,setEnv]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('vw_env')||'null');
+    if(v&&Array.isArray(v.pts))return{name:v.name||'',unit:v.unit||'bara',pts:v.pts.map(q=>[String(q[0]??''),String(q[1]??'')])}}catch{}
+    return{name:'',unit:'bara',pts:[]}});
+  useEffect(()=>{try{localStorage.setItem('vw_env',JSON.stringify(env))}catch{}},[env]);
+  const setPts=f=>setEnv(e=>({...e,pts:typeof f==='function'?f(e.pts):f}));
+  const poly=useMemo(()=>env.pts.map(q=>[parseFloat(q[0]),parseFloat(q[1])]).filter(q=>isFinite(q[0])&&isFinite(q[1])),[env.pts]);
+  const unitLb=(ENV_UNITS.find(u=>u[0]===env.unit)||ENV_UNITS[0])[1];
+  const conv=useMemo(()=>envConv(env.unit,patm),[env.unit,patm]);
+  // 저장된 Envelope (서버)
+  const[slots,setSlots]=useState([]);const[slotName,setSlotName]=useState('');
+  const reloadSlots=()=>fetch(`${API}/api/saves/envelope`).then(r=>r.json()).then(d=>{setSlots(d.slots||[]);return d.slots||[]}).catch(()=>[]);
+  const loadSlot=async n=>{try{const r=await fetch(`${API}/api/saves/envelope/${encodeURIComponent(n)}`);if(!r.ok)throw new Error(r.status);const d=await r.json();
+    setEnv({name:n,unit:d.unit||'bara',pts:(d.pts||[]).map(q=>[String(q[0]),String(q[1])])});setSlotName(n)}catch(e){alert('불러오기 실패: '+e.message)}};
+  useEffect(()=>{reloadSlots().then(sl=>{if(!env.pts.length&&sl.length)loadSlot(sl[0].name)})},[]);   // 이 PC 에 없으면 서버의 최근 것
+  const saveSlot=async()=>{const n=slotName.trim();if(!n)return;
+    if(poly.length<3){alert('점을 3개 이상 넣어야 저장할 수 있습니다');return}
+    if(slots.some(x=>x.name===n)&&!confirm(`"${n}" Envelope 에 덮어쓸까요?`))return;
+    const r=await fetch(`${API}/api/saves/envelope/${encodeURIComponent(n)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:env.unit,pts:poly,xcol,ycol})});
+    const j=await r.json().catch(()=>({}));if(!r.ok){alert('저장 실패: '+(j.detail||r.status));return}
+    setEnv(e=>({...e,name:j.saved||n}));reloadSlots()};
+  const delSlot=async n=>{if(!confirm(`"${n}" Envelope 을 지울까요?`))return;await fetch(`${API}/api/saves/envelope/${encodeURIComponent(n)}`,{method:'DELETE'}).catch(()=>{});reloadSlots()};
+  // 붙여넣기 (엑셀 두 열: 저압, 고압)
+  const[paste,setPaste]=useState(null);
+  const applyPaste=()=>{const rows=String(paste||'').split(/\r?\n/).map(l=>l.trim().split(/[\t,;]+|\s+/).map(v=>v.trim()).filter(Boolean))
+      .filter(c=>c.length>=2&&isFinite(parseFloat(c[c.length-2]))&&isFinite(parseFloat(c[c.length-1]))).map(c=>[c[c.length-2],c[c.length-1]]);
+    if(rows.length<3&&!confirm(`읽은 점이 ${rows.length}개입니다 (다각형은 3개 이상). 그래도 넣을까요?`))return;
+    setPts(rows);setPaste(null)};
+  // 압력 열
+  const pcols=useMemo(()=>{const st=new Set();cases.forEach(c=>Object.keys(c?.data||{}).forEach(k=>{if(/^P_/i.test(k))st.add(k)}));return[...st].sort()},[cases]);
+  const[xcol,setXcol]=useState(()=>{try{return localStorage.getItem('vw_env_x')||'P_Comp_In'}catch{return'P_Comp_In'}});
+  const[ycol,setYcol]=useState(()=>{try{return localStorage.getItem('vw_env_y')||'P_Comp_Out'}catch{return'P_Comp_Out'}});
+  useEffect(()=>{try{localStorage.setItem('vw_env_x',xcol);localStorage.setItem('vw_env_y',ycol)}catch{}},[xcol,ycol]);
+  const[onlyRun,setOnlyRun]=useState(true);const[minSec,setMinSec]=useState(0);const[timeColor,setTimeColor]=useState(false);
+  // 케이스별 판정: st -1 압축기 정지(판정 안 함) · 0 값 없음 · 1 안 · 2 밖
+  const an=useMemo(()=>cases.map((c,ci)=>{
+    const D=c?.data||{},name=c.label||c.name,color=caseColors?.[c.name]||VW_COLORS[ci%VW_COLORS.length];
+    const X=D[xcol],Y=D[ycol];
+    if(!Array.isArray(X)||!Array.isArray(Y))return{key:c.name,name,color,ok:false,why:`${!Array.isArray(X)?xcol:ycol} 열이 없음`};
+    const n=Math.min(X.length,Y.length);
+    const T=Array.isArray(D.Time_min)?D.Time_min:Array.isArray(D.Time_sec)?D.Time_sec.map(v=>v/60):Array.from({length:n},(_,i)=>i/60);
+    const rk=onlyRun?ENV_RUN_COLS.find(k=>Array.isArray(D[k])):null,R=rk?D[rk]:null,hasPoly=poly.length>=3;
+    const xs=new Array(n),ys=new Array(n),st=new Int8Array(n);
+    for(let i=0;i<n;i++){const g1=X[i],g2=Y[i];
+      if(g1==null||g2==null||!isFinite(+g1)||!isFinite(+g2)){xs[i]=ys[i]=null;continue}
+      const x=conv(+g1),y=conv(+g2);xs[i]=x;ys[i]=y;
+      if(R&&!(+R[i]>0)){st[i]=-1;continue}
+      st[i]=!hasPoly||envInside(poly,x,y)?1:2}
+    // 이탈 구간: 밖이 된 첫 샘플 ~ 다시 안이 된 첫 샘플 (압축기가 멈추면 거기서 끝, 데이터 끝까지면 '돌아오지 않음')
+    const all=[];let e=null,prev=-2;
+    for(let i=0;i<n;i++){const v=st[i];if(v===0)continue;
+      if(v===2){
+        if(!e)e={i0:i,t0:T[i],start:prev!==1&&prev!==2,maxD:0,mi:i,edge:-1};
+        const[d,k]=envEdge(poly,xs[i],ys[i]);if(d>e.maxD){e.maxD=d;e.mi=i;e.edge=k}}
+      else if(e){e.i1=i;e.t1=T[i];e.how=v===1?'back':'stop';all.push(e);e=null}
+      prev=v}
+    if(e){e.i1=n-1;e.t1=T[n-1];e.how='end';all.push(e)}
+    all.forEach(x=>{x.sec=Math.max(0,(x.t1-x.t0)*60)});
+    const exs=all.filter(x=>x.sec>=minSec);
+    const keep=new Uint8Array(n);exs.forEach(x=>{for(let i=x.i0;i<=x.i1;i++)if(st[i]===2)keep[i]=1});
+    let judged=0;for(let i=0;i<n-1;i++)if(st[i]===1||st[i]===2)judged+=Math.max(0,(T[i+1]-T[i])*60);
+    const dts=[];for(let i=1;i<n&&dts.length<400;i+=Math.max(1,Math.floor(n/400)))dts.push((T[i]-T[i-1])*60);dts.sort((p,q)=>p-q);
+    const dt=dts.length?dts[Math.floor(dts.length/2)]:0;   // 자료 간격 [s] — Visualization 은 긴 데이터를 솎아 받음
+    return{key:c.name,name,color,ok:true,n,T,xs,ys,st,keep,exs,judged,hasPoly,runCol:rk,dt,
+      out:exs.reduce((a,x)=>a+x.sec,0),longest:exs.reduce((a,x)=>Math.max(a,x.sec),0),skipped:all.length-exs.length}
+  }),[cases,caseColors,xcol,ycol,conv,poly,onlyRun,minSec]);
+  const vis=an.filter(a=>a.ok&&caseVis[a.key]);
+  // 시간 (자취) — 슬라이더·재생. null = 끝까지
+  const tMax=useMemo(()=>Math.max(0,...vis.map(a=>a.T[a.n-1]||0)),[an,caseVis]);
+  const[tCur,setTCur]=useState(null);const[play,setPlay]=useState(false);
+  const tc=tCur==null?tMax:Math.min(tCur,tMax);
+  useEffect(()=>{if(!play)return;const step=Math.max(tMax/200,1/60);
+    const id=setInterval(()=>setTCur(t=>{const v=(t==null||t>=tMax?0:t)+step;if(v>=tMax){setPlay(false);return null}return v}),60);
+    return()=>clearInterval(id)},[play,tMax]);
+  // 축 범위: Envelope + 전체 자취 (재생 중에 축이 흔들리지 않게)
+  const bounds=useMemo(()=>{const X=poly.map(q=>q[0]),Y=poly.map(q=>q[1]);
+    vis.forEach(a=>{for(let i=0;i<a.n;i++)if(a.st[i]===1||a.st[i]===2){X.push(a.xs[i]);Y.push(a.ys[i])}});
+    if(!X.length)return null;const r=(A)=>{let lo=Math.min(...A),hi=Math.max(...A);const pd=Math.max((hi-lo)*.08,Math.abs(hi)*.02,.1);return[lo-pd,hi+pd]};
+    return{x:r(X),y:r(Y)}},[poly,an,caseVis]);
+  const ref=useRef(null);
+  useEffect(()=>{if(!active||!ref.current)return;
+    const tr=[];
+    if(poly.length>=3){
+      // 케이스 색(파랑·초록·빨강…)과 겹치지 않게 회색
+      tr.push({x:[...poly.map(q=>q[0]),poly[0][0]],y:[...poly.map(q=>q[1]),poly[0][1]],mode:'lines',fill:'toself',fillcolor:'rgba(100,116,139,0.12)',
+        line:{color:'#334155',width:2.5},name:'Envelope'+(env.name?` (${env.name})`:''),hoverinfo:'skip'});
+      tr.push({x:poly.map(q=>q[0]),y:poly.map(q=>q[1]),mode:'markers+text',text:poly.map((_,i)=>'P'+(i+1)),textposition:'top right',
+        textfont:{size:10,color:'#334155'},marker:{size:6,color:'#334155'},showlegend:false,hovertemplate:`%{text}: (%{x}, %{y}) ${unitLb}<extra></extra>`});
+    }
+    vis.forEach((a,vi)=>{
+      let k=-1;for(let i=0;i<a.n;i++){if(a.T[i]<=tc+1e-9)k=i;else break}
+      if(k<0)return;
+      const x=[],y=[],t=[];for(let i=0;i<=k;i++){const ok=a.st[i]===1||a.st[i]===2;x.push(ok?a.xs[i]:null);y.push(ok?a.ys[i]:null);t.push(a.T[i])}
+      tr.push({x,y,customdata:t,mode:timeColor?'lines+markers':'lines',name:a.name,legendgroup:a.key,line:{color:a.color,width:lw||2},opacity:.85,
+        ...(timeColor?{marker:{size:4,color:t,colorscale:'Viridis',cmin:0,cmax:tMax||1,showscale:vi===0,colorbar:{title:{text:'시간 [분]'},thickness:12,len:.6}}}:{}),
+        hovertemplate:`<b>${a.name}</b><br>%{customdata:.2f} min<br>저압 %{x:.3f}<br>고압 %{y:.3f} ${unitLb}<extra></extra>`});
+      const ox=[],oy=[],ot=[];for(let i=0;i<=k;i++)if(a.keep[i]){ox.push(a.xs[i]);oy.push(a.ys[i]);ot.push(a.T[i])}
+      if(ox.length)tr.push({x:ox,y:oy,customdata:ot,mode:'markers',name:a.name+' · 밖',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:6,color:'#dc2626'},
+        hovertemplate:`<b>${a.name} · Envelope 밖</b><br>%{customdata:.2f} min<br>저압 %{x:.3f}<br>고압 %{y:.3f}<extra></extra>`});
+      let i0=-1;for(let i=0;i<=k;i++)if(a.st[i]===1||a.st[i]===2){i0=i;break}
+      let ik=-1;for(let i=k;i>=0;i--)if(a.st[i]===1||a.st[i]===2){ik=i;break}
+      if(i0>=0)tr.push({x:[a.xs[i0]],y:[a.ys[i0]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{symbol:'circle-open',size:11,color:a.color,line:{width:2}},
+        hovertemplate:`<b>${a.name}</b> 시작 ${a.T[i0].toFixed(2)} min<extra></extra>`});
+      if(ik>=0)tr.push({x:[a.xs[ik]],y:[a.ys[ik]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{size:13,color:a.st[ik]===2?'#dc2626':a.color,line:{width:2,color:'#fff'}},
+        hovertemplate:`<b>${a.name}</b> ${a.T[ik].toFixed(2)} min<br>저압 %{x:.3f}<br>고압 %{y:.3f}${a.st[ik]===2?'<br><b>Envelope 밖</b>':''}<extra></extra>`});
+    });
+    const fW=chartW>0?chartW:undefined;
+    const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false});
+    try{Plotly.react(ref.current,tr,{
+      title:{text:'<b>압축기 압력 Envelope</b>'+(env.name?' — '+env.name:'')+(tCur!=null?` (t = ${tc.toFixed(1)} min)`:''),font:{size:14},y:.98,yanchor:'top'},
+      xaxis:{...ax(`저압 · ${xcol} [${unitLb}]`),...(bounds?{range:bounds.x}:{})},
+      yaxis:{...ax(`고압 · ${ycol} [${unitLb}]`),...(bounds?{range:bounds.y}:{})},
+      height:chartH,width:fW,margin:{t:60,b:60,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',
+      legend:{orientation:'h',y:-.15,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},hovermode:'closest',
+      dragmode:dragMode==='pan'?'pan':'zoom',uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
+    },{responsive:!fW,displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv:',er)}
+  },[active,an,caseVis,poly,tc,tCur,timeColor,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,tMax,bounds,env.name,env.unit]);
+  // 이탈 표 (TSV 복사용)
+  const edgeLb=(a,k)=>k<0?'-':`P${k+1}–P${(k+1)%poly.length+1}`;
+  const backLb=x=>x.how==='back'?x.t1.toFixed(2):x.how==='stop'?`${x.t1.toFixed(2)} (압축기 정지)`:'돌아오지 않음 (데이터 끝)';
+  const copyTable=()=>{const L=[['케이스','#','구분','벗어난 시각 [min]','돌아온 시각 [min]','걸린 시간 [s]','넘은 경계',`최대 이탈 [${unitLb}]`,'저압','고압','그때 시각 [min]'].join('\t')];
+    vis.forEach(a=>a.exs.forEach((x,i)=>L.push([a.name,i+1,x.start?'기동 직후':'운전 중',x.t0.toFixed(2),backLb(x),Math.round(x.sec)+(x.how==='back'?'':'+'),edgeLb(a,x.edge),
+      x.maxD.toFixed(3),a.xs[x.mi].toFixed(3),a.ys[x.mi].toFixed(3),a.T[x.mi].toFixed(2)].join('\t'))));
+    vwCopy(L.join('\n')).then(()=>alert(`표를 복사했습니다 (${L.length-1}줄) — 엑셀에 붙여넣기`))};
+  const box={padding:'6px 10px',background:'var(--bg3)',border:'1px solid var(--bd)',borderRadius:8,fontSize:11};
+  const ttl={fontWeight:600,color:'var(--tx2)',fontSize:10,marginBottom:5};
+  const inp={width:'100%',minWidth:0,fontSize:10,padding:'2px 4px',fontFamily:'var(--mono)'};
+  const sbt={fontSize:9,padding:'1px 4px',border:'1px solid var(--bd2)',background:'var(--bg)',borderRadius:3,cursor:'pointer',color:'var(--tx2)'};
+  return(<div style={{display:'grid',gridTemplateColumns:'290px 1fr',gap:10,alignItems:'start'}}>
+    <div style={{display:'flex',flexDirection:'column',gap:8,position:'sticky',top:8,alignSelf:'start',maxHeight:'calc(100vh - 20px)',overflowY:'auto',overflowX:'hidden',paddingRight:6,scrollbarGutter:'stable'}}>
+      <div style={box} className="env-box">
+        <div style={{...ttl,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+          <span>Envelope (보장 범위){env.name?` — ${env.name}`:''}</span>
+          <select value={env.unit} onChange={e=>setEnv(v=>({...v,unit:e.target.value}))} title="입력한 점의 압력 단위 — 데이터(barg)를 이 단위로 바꿔 그림" style={{fontSize:10,padding:'1px 3px'}}>
+            {ENV_UNITS.map(([v,lb])=><option key={v} value={v}>{lb}</option>)}</select>
+        </div>
+        <div style={{display:'grid',gridTemplateColumns:'26px 1fr 1fr 58px',gap:3,alignItems:'center',fontSize:9,color:'var(--tx3)',marginBottom:2}}>
+          <span/><span>저압 (x)</span><span>고압 (y)</span><span/></div>
+        {env.pts.map((q,i)=><div key={i} className="env-pt" style={{display:'grid',gridTemplateColumns:'26px 1fr 1fr 58px',gap:3,alignItems:'center',marginBottom:2}}>
+          <span style={{fontSize:10,color:'#334155',fontWeight:600}}>P{i+1}</span>
+          <input type="number" step="any" value={q[0]} onChange={e=>setPts(ps=>ps.map((r,j)=>j===i?[e.target.value,r[1]]:r))} style={inp}/>
+          <input type="number" step="any" value={q[1]} onChange={e=>setPts(ps=>ps.map((r,j)=>j===i?[r[0],e.target.value]:r))} style={inp}/>
+          <span style={{display:'flex',gap:2}}>
+            <button title="위로" disabled={i===0} onClick={()=>setPts(ps=>{const a=[...ps];[a[i-1],a[i]]=[a[i],a[i-1]];return a})} style={sbt}>↑</button>
+            <button title="아래로" disabled={i===env.pts.length-1} onClick={()=>setPts(ps=>{const a=[...ps];[a[i],a[i+1]]=[a[i+1],a[i]];return a})} style={sbt}>↓</button>
+            <button title="이 점 삭제" onClick={()=>setPts(ps=>ps.filter((_,j)=>j!==i))} style={{...sbt,color:'var(--red)'}}>×</button></span>
+        </div>)}
+        <div style={{display:'flex',gap:3,marginTop:4,flexWrap:'wrap'}}>
+          <button className="bt bs" onClick={()=>setPts(ps=>[...ps,['','']])} style={{fontSize:9,padding:'2px 6px'}}>+ 점</button>
+          <button className="bt bs" onClick={()=>setPaste(paste==null?'':null)} style={{fontSize:9,padding:'2px 6px'}}>📋 붙여넣기</button>
+          <button className="bt bs" disabled={!env.pts.length} onClick={()=>{if(confirm('Envelope 점을 모두 지울까요?'))setEnv({name:'',unit:env.unit,pts:[]})}} style={{fontSize:9,padding:'2px 6px'}}>비우기</button>
+        </div>
+        {paste!=null&&<div style={{marginTop:4}}>
+          <textarea value={paste} onChange={e=>setPaste(e.target.value)} rows={6} placeholder={'엑셀에서 두 열(저압, 고압)을 복사해 붙여넣기\n예)\n2.0\t8.0\n2.0\t20.0\n6.0\t24.0'} style={{width:'100%',fontSize:10,fontFamily:'var(--mono)'}}/>
+          <div style={{display:'flex',gap:3}}><button className="bt bs" onClick={applyPaste} style={{fontSize:9,padding:'2px 8px',background:'var(--teal)',borderColor:'var(--teal)',color:'#fff'}}>적용 (지금 점을 바꿈)</button>
+            <button className="bt bs" onClick={()=>setPaste(null)} style={{fontSize:9,padding:'2px 8px'}}>취소</button></div></div>}
+        <div style={{fontSize:9,color:'var(--tx3)',marginTop:4,lineHeight:1.45}}>점을 순서대로 이어 영역을 그림 (마지막 점 → 첫 점은 자동으로 닫음). 3개 이상이면 판정.{poly.length<env.pts.length?` 숫자가 아닌 점 ${env.pts.length-poly.length}개는 뺌.`:''}</div>
+        <div style={{borderTop:'1px solid var(--bd)',marginTop:6,paddingTop:5}}>
+          <div style={{display:'flex',gap:3}}>
+            <input value={slotName} onChange={e=>setSlotName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&saveSlot()} placeholder="Envelope 이름 (예: 압축기 모델)" style={{flex:1,minWidth:0,fontSize:10,padding:'3px 6px'}}/>
+            <button className="bt bs" onClick={saveSlot} disabled={!slotName.trim()} style={{fontSize:9,padding:'3px 8px',borderColor:'var(--teal)',color:'var(--teal)'}}>💾 저장</button></div>
+          {slots.map(x=><div key={x.name} className="env-slot" style={{display:'flex',alignItems:'center',gap:3,padding:'3px 0',borderTop:'1px solid var(--bd)',fontSize:10}}>
+            <span onClick={()=>setSlotName(x.name)} title="누르면 이름 칸에 넣음 (덮어쓰기)" style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'pointer',fontWeight:x.name===env.name?600:400}}>{x.name===env.name?'● ':''}{x.name}</span>
+            <button onClick={()=>loadSlot(x.name)} style={{fontSize:9,padding:'1px 6px',background:'var(--teal)',border:'1px solid var(--teal)',color:'#fff',borderRadius:3,cursor:'pointer'}}>불러오기</button>
+            <button onClick={()=>delSlot(x.name)} style={{fontSize:9,padding:'1px 4px',border:'1px solid rgba(239,68,68,.3)',background:0,color:'var(--red)',borderRadius:3,cursor:'pointer'}}>×</button></div>)}
+        </div>
+      </div>
+      <div style={box}>
+        <div style={ttl}>압력 변수 (데이터는 barg → {unitLb})</div>
+        {[['저압 (x)',xcol,setXcol],['고압 (y)',ycol,setYcol]].map(([lb,v,f])=><div key={lb} style={{display:'flex',gap:4,alignItems:'center',marginBottom:3}}>
+          <span style={{fontSize:10,color:'var(--tx3)',minWidth:44}}>{lb}</span>
+          <select value={v} onChange={e=>f(e.target.value)} style={{flex:1,fontSize:10}}>
+            {[...new Set([v,...pcols])].map(k=><option key={k} value={k}>{k}{pcols.includes(k)?'':' (없음)'}</option>)}</select></div>)}
+      </div>
+      <div style={box}>
+        <div style={ttl}>자취 (시간)</div>
+        <input type="range" min="0" max={tMax||1} step={Math.max((tMax||1)/1000,1/600)} value={tc} onChange={e=>{setPlay(false);const v=+e.target.value;setTCur(v>=tMax?null:v)}} style={{width:'100%'}}/>
+        <div style={{display:'flex',alignItems:'center',gap:4,marginTop:2}}>
+          <button className="bt bs" onClick={()=>setPlay(!play)} disabled={!tMax} style={{fontSize:10,padding:'2px 8px'}}>{play?'⏸ 멈춤':'▶ 재생'}</button>
+          <button className="bt bs" onClick={()=>{setPlay(false);setTCur(null)}} style={{fontSize:10,padding:'2px 8px'}}>⏭ 끝까지</button>
+          <span style={{marginLeft:'auto',fontFamily:'var(--mono)',fontSize:12,color:'var(--teal)'}}>{tc.toFixed(1)} / {tMax.toFixed(1)} min</span></div>
+        <label style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'var(--tx2)',marginTop:4,cursor:'pointer'}}>
+          <input type="checkbox" checked={timeColor} onChange={e=>setTimeColor(e.target.checked)} style={{accentColor:'var(--teal)'}}/>시간을 색으로 (점 색 = 경과 시간)</label>
+      </div>
+      <div style={box}>
+        <div style={ttl}>이탈 판정</div>
+        <label style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'var(--tx2)',cursor:'pointer'}}>
+          <input type="checkbox" checked={onlyRun} onChange={e=>setOnlyRun(e.target.checked)} style={{accentColor:'var(--teal)'}}/>압축기 운전 중만 (멈춘 동안은 그리지도 않음)</label>
+        <div style={{display:'flex',alignItems:'center',gap:4,fontSize:10,color:'var(--tx2)',marginTop:4}}>
+          <input type="number" min="0" step="1" value={minSec} onChange={e=>setMinSec(Math.max(0,+e.target.value||0))} style={{width:52,fontSize:10,padding:'1px 4px'}}/>초 미만 이탈은 무시</div>
+      </div>
+      <div style={box}>
+        <div style={ttl}>차트</div>
+        <div style={{display:'flex',gap:3}}>{[[500,'S'],[700,'M'],[900,'L'],[1200,'XL']].map(([h,lb])=><button key={h} className={`bt bs ${chartH===h?'on':''}`} onClick={()=>setChartH?.(h)} style={{padding:'2px 0',fontSize:9,flex:1}}>{lb}</button>)}</div>
+      </div>
+    </div>
+    <div>
+      <div ref={ref} style={{width:'100%'}}/>
+      {poly.length<3&&<div style={{fontSize:11,color:'#b45309',margin:'6px 0'}}>왼쪽에 Envelope 점(저압, 고압)을 3개 이상 넣으면 영역이 그려지고 벗어난 구간을 찾습니다.</div>}
+      <div className="env-report" style={{marginTop:8,display:'flex',flexDirection:'column',gap:8}}>
+        {vis.length>0&&poly.length>=3&&<div style={{display:'flex',alignItems:'center',gap:6}}>
+          <span style={{fontWeight:600,fontSize:12}}>Envelope 이탈</span>
+          <span style={{fontSize:10,color:'var(--tx3)'}}>{onlyRun?'압축기 운전 중만 판정':'전체 판정'}{minSec>0?` · ${minSec}초 미만 무시`:''} · 줄을 누르면 그 이탈이 끝난 시각까지 자취
+            {(()=>{const d=Math.max(0,...vis.map(a=>a.dt||0));return d>1.5?` · 자료 간격 약 ${Math.round(d)}초 (긴 데이터는 솎아서 받음 — 시각·걸린 시간은 이 간격 단위)`:''})()}</span>
+          <button className="bt bs" onClick={copyTable} style={{marginLeft:'auto',fontSize:9,padding:'2px 8px'}}>📋 표 복사 (엑셀)</button></div>}
+        {an.filter(a=>caseVis[a.key]).map(a=><div key={a.key} className="env-case" style={{border:'1px solid var(--bd)',borderRadius:8,padding:'6px 10px',background:'var(--bg)'}}>
+          <div style={{display:'flex',alignItems:'center',gap:6,fontSize:11,flexWrap:'wrap'}}>
+            <span style={{width:10,height:10,borderRadius:5,background:a.color,flexShrink:0}}/>
+            <b>{a.name}</b>
+            {!a.ok?<span style={{color:'#b45309'}}>— {a.why}</span>
+              :!a.hasPoly?<span style={{color:'var(--tx3)'}}>— Envelope 점이 3개 이상 필요</span>
+              :<span className="env-sum" style={{color:a.exs.length?'#dc2626':'#15803d'}}>{a.exs.length?`이탈 ${a.exs.length}회 · 밖에 있던 시간 ${fmtDur(a.out)} (판정 ${fmtDur(a.judged)} 중 ${a.judged?(a.out/a.judged*100).toFixed(1):0}%) · 최장 ${fmtDur(a.longest)}`:'✓ 판정한 동안 모두 Envelope 안'}
+                {a.skipped>0&&<span style={{color:'var(--tx3)'}}> · 짧은 이탈 {a.skipped}회 무시</span>}</span>}
+            {a.ok&&onlyRun&&!a.runCol&&<span style={{fontSize:9,color:'var(--tx3)'}}>(압축기 운전 열이 없어 전체 판정)</span>}
+          </div>
+          {a.ok&&a.hasPoly&&a.exs.length>0&&<table style={{width:'100%',borderCollapse:'collapse',fontSize:10,marginTop:5,tableLayout:'fixed'}}>
+            <colgroup>{['4%','9%','11%','19%','11%','9%','11%','26%'].map((w,i)=><col key={i} style={{width:w}}/>)}</colgroup>
+            <thead><tr style={{color:'var(--tx3)'}}>{['#','구분','벗어난 시각','돌아온 시각','걸린 시간','넘은 경계',`최대 이탈 [${unitLb}]`,'그 지점 (저압, 고압) @ 시각'].map(h=><th key={h} style={{padding:'2px 6px',borderBottom:'1px solid var(--bd)',fontWeight:500,textAlign:'left'}}>{h}</th>)}</tr></thead>
+            <tbody>{a.exs.map((x,i)=><tr key={i} className="env-ex" onClick={()=>{setPlay(false);setTCur(x.t1>=tMax?null:x.t1)}} title="누르면 이 이탈이 끝난 시각까지 자취 표시" style={{cursor:'pointer',borderBottom:'1px solid var(--bd)'}}>
+              <td style={{padding:'2px 6px',textAlign:'left'}}>{i+1}</td>
+              <td style={{padding:'2px 6px',textAlign:'left',color:x.start?'#b45309':'var(--tx2)'}}>{x.start?'기동 직후':'운전 중'}</td>
+              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)'}}>{x.t0.toFixed(2)} min</td>
+              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)',color:x.how==='back'?'inherit':'#dc2626'}}>{x.how==='back'?x.t1.toFixed(2)+' min':backLb(x)}</td>
+              <td className="env-dur" style={{padding:'2px 6px',textAlign:'left',fontWeight:600}}>{fmtDur(x.sec)}{x.how==='back'?'':' 이상'}</td>
+              <td style={{padding:'2px 6px',textAlign:'left'}}>{edgeLb(a,x.edge)}</td>
+              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)'}}>{x.maxD.toFixed(3)}</td>
+              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)'}}>({a.xs[x.mi].toFixed(2)}, {a.ys[x.mi].toFixed(2)}) @ {a.T[x.mi].toFixed(2)} min</td>
+            </tr>)}</tbody></table>}
+        </div>)}
+      </div>
+    </div>
+  </div>)
+}
+
 function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,cfg}){
   const hasRefData=useMemo(()=>cases.some(c=>c?.data?.h_Comp_In_ref||c?.data?.P_Comp_In),[cases]);
   const[timeR,setTimeR]=useState(.5);
