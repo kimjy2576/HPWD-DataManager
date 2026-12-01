@@ -9,39 +9,79 @@
 <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7/babel.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2/plotly.min.js"></script>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f5f5f7;--bg2:#ffffff;--bg3:#eeeef0;--bg4:#e4e4e8;--tx:#1a1a2e;--tx2:#5a5a6e;--tx3:#9a9aaa;--bd:rgba(0,0,0,0.08);--bd2:rgba(0,0,0,0.15);--blue:#2563eb;--blue2:#1d4ed8;--green:#16a34a;--green2:#15803d;--red:#dc2626;--amber:#d97706;--teal:#0d9488;--font:'IBM Plex Sans KR',sans-serif;--mono:'JetBrains Mono',monospace;--r:10px}
-*{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--font);background:var(--bg);color:var(--tx);font-size:14px;min-height:100vh}
-::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:var(--tx3);border-radius:3px}::-webkit-scrollbar-track{background:var(--bg3)}
-.app{max-width:100%;margin:0 auto;padding:20px 28px}
-.hdr{display:flex;align-items:center;gap:14px;margin-bottom:24px}.hdr h1{font-size:20px;font-weight:500}.hdr .bdg{font-size:11px;background:var(--bg3);color:var(--tx2);padding:3px 10px;border-radius:20px}
-.tabs{display:flex;gap:2px;background:var(--bg3);padding:3px;border-radius:var(--r);margin-bottom:20px}.tb{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:500;border:none;background:0;color:var(--tx2);cursor:pointer;border-radius:8px;transition:.15s;font-family:var(--font)}.tb.on{background:var(--bg2);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.1)}
-.cd{background:var(--bg2);border:1px solid var(--bd);border-radius:14px;padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04)}.ct{font-size:12px;font-weight:500;color:var(--tx2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px}
-.bt{padding:8px 18px;border-radius:8px;font-size:13px;font-weight:500;border:1px solid var(--bd2);background:var(--bg3);color:var(--tx);cursor:pointer;transition:.15s;font-family:var(--font)}.bt:hover{background:var(--bg4)}.bt:disabled{opacity:.4;cursor:not-allowed}
-.bp{background:var(--blue2);border-color:var(--blue2);color:#fff}.bp:hover{background:var(--blue)}
-.bg{background:var(--green2);border-color:var(--green2);color:#fff}.bg:hover{background:var(--green)}
-.bs{padding:5px 12px;font-size:12px}
-input,select{font-family:var(--font);font-size:13px;padding:7px 12px;background:var(--bg);border:1px solid var(--bd2);border-radius:8px;color:var(--tx);outline:0}input:focus,select:focus{border-color:var(--blue)}
+:root{
+/* LG 클린 라이트 — multidrum-ai-agent 새 화면(scripts/gui/gui_tpl.html)과 같은 값 */
+--bg:#F4F6F8;--bg2:#FFFFFF;--bg3:#F6F8FA;--bg4:#ECEFF3;--hover:#F7F9FB;
+--tx:#151A21;--tx2:#4B5462;--tx3:#687180;--tx4:#98A1AD;--ink2:#232A34;--ink3:#353D49;
+--bd:#E3E7EC;--bd2:#C6CCD5;--line:#DEE2E8;--line2:#ECEFF3;
+--accent:#C00C3F;--accent2:#A30A35;--accent-ink:#8A0830;--accent-soft:#FDEEF2;--accent-hl:rgba(192,12,63,.12);
+--teal:var(--accent);   /* 예전 강조색 이름 — 이제 LG 레드 */
+--blue:#2F6FEB;--blue2:#1F5BD6;--green:#1B7A4A;--green2:#145C38;--ok:#1B7A4A;--red:#B42318;--amber:#B86E00;
+--font:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+--mono:"JetBrains Mono",ui-monospace,"SF Mono",Consolas,monospace;--r:8px;
+--shadow:0 0 0 1px #DEE2E8,0 4px 14px rgba(21,26,33,.08)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--tx);font-size:13px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#C6CCD5;border-radius:4px;border:2px solid transparent;background-clip:padding-box}::-webkit-scrollbar-thumb:hover{background-color:#98A1AD}::-webkit-scrollbar-track{background:transparent}
+.app{max-width:100%;margin:0 auto;padding:0 0 12px}
+.main{padding:0 24px}
+/* 머리줄 — 흰 띠 + 아래 선 (새 화면 .hdr) */
+.hdr{display:flex;align-items:center;gap:12px;padding:10px 24px;background:var(--bg2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.hdr h1{font-size:16px;line-height:24px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}.hdr h1 span{margin-left:6px;font-weight:500;color:var(--tx3)}
+.hdr .bdg{font-size:11.5px;background:var(--bg4);color:var(--tx2);padding:2px 9px;border-radius:10px;font-weight:500;font-variant-numeric:tabular-nums}
+.hdr .who{margin-left:auto;font-size:11.5px;color:var(--tx3);white-space:nowrap}
+/* 페이지 탭 — 밑줄 (새 화면 .tabs) */
+.tabs{display:flex;align-items:stretch;gap:2px;padding:0 16px;background:var(--bg2);border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto}
+.tabs .tb{flex:none;height:42px;padding:0 14px;border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;box-shadow:none;font-size:13.5px;font-weight:500;color:var(--tx2)}
+.tabs .tb:hover{color:var(--tx);background:transparent}
+.tabs .tb.on{border-bottom-color:var(--accent);background:transparent;box-shadow:none;font-weight:700;color:var(--tx)}
+/* 하위 탭 · 고르기 — 회색 바탕 위 흰 알약 (새 화면 .seg) */
+.tb{flex:1;padding:7px 12px;text-align:center;font-size:13px;font-weight:500;border:0;background:transparent;color:var(--tx2);cursor:pointer;border-radius:6px;transition:.12s;font-family:var(--font);white-space:nowrap}
+.tb:hover{color:var(--tx)}
+.tb.on{background:var(--bg2);color:var(--tx);font-weight:600;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(21,26,33,.06)}
+.seg{display:flex;gap:2px;padding:3px;border-radius:8px;background:var(--bg4)}
+/* 카드 */
+.cd{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:14px;box-shadow:0 1px 2px rgba(21,26,33,.04)}
+.ct{font-size:14px;font-weight:700;color:var(--tx);margin-bottom:12px;letter-spacing:-.01em}
+/* 버튼 — 흰 바탕 · 회색 테두리 · 600, 주 버튼 = LG 레드 (새 화면 .btn / .btn.pri) */
+.bt{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;border:1px solid var(--bd2);background:var(--bg2);color:var(--ink2);cursor:pointer;transition:background .12s,border-color .12s,color .12s;font-family:var(--font);white-space:nowrap;line-height:1.35}
+.bt:hover{background:var(--hover)}.bt:disabled{opacity:.45;cursor:not-allowed}
+.bt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+.bp,.bg{background:var(--accent);border-color:var(--accent);color:#fff}.bp:hover,.bg:hover{background:var(--accent2);border-color:var(--accent2)}
+.bp:disabled,.bg:disabled{background:var(--accent);border-color:var(--accent)}
+.bs{padding:4px 10px;font-size:12px;border-radius:5px}
+/* 입력 */
+input,select,textarea{font-family:var(--font);font-size:13px;padding:6px 10px;background:var(--bg2);border:1px solid var(--bd2);border-radius:6px;color:var(--tx);outline:0}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-hl)}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--accent)}
+input[type=checkbox],input[type=radio]{box-shadow:none}
+input:disabled,select:disabled{background:var(--bg3);color:var(--tx3)}
 .pi{flex:1;font-family:var(--mono)}.pr{display:flex;gap:8px;margin-bottom:12px}
-.cl{border:1px solid var(--bd);border-radius:8px;max-height:200px;overflow-y:auto}.ci{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--bd);cursor:pointer;font-size:13px;transition:.1s}.ci:last-child{border:0}.ci:hover{background:rgba(255,255,255,.02)}.ci.on{background:rgba(74,158,255,.08)}.ci input{accent-color:var(--blue)}
-.ft{font-size:10px;padding:2px 6px;border-radius:4px;font-family:var(--mono)}.fb{background:rgba(34,197,94,.08);color:var(--green);border:1px solid rgba(34,197,94,.15)}.fa{background:rgba(74,158,255,.08);color:var(--blue);border:1px solid rgba(74,158,255,.15)}.fm{background:rgba(245,158,11,.08);color:var(--amber);border:1px solid rgba(245,158,11,.15)}
-.pb{width:100%;height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:8px 0}.pf{height:100%;background:linear-gradient(90deg,var(--green2),var(--teal));border-radius:4px;transition:width .3s}
-.lv{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12px;line-height:1.8;max-height:260px;overflow-y:auto}.ll{white-space:pre-wrap;word-break:break-all}.li{color:var(--blue)}.lo{color:var(--green)}.lw{color:var(--amber)}.le{color:var(--red)}.ld{color:var(--tx3)}
-.sb{display:inline-block;font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
-.rr{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd)}.rr:last-child{border:0}.rn{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere;min-width:0}.rt{font-size:10px;padding:2px 8px;border-radius:10px;font-family:var(--mono)}
-.rt-m{background:rgba(74,158,255,.1);color:var(--blue)}.rt-c{background:rgba(34,197,94,.1);color:var(--green)}
+.cl{border:1px solid var(--line);border-radius:8px;max-height:200px;overflow-y:auto}.ci{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line2);cursor:pointer;font-size:13px;transition:.1s}.ci:last-child{border:0}.ci:hover{background:var(--hover)}.ci.on{background:var(--accent-soft)}.ci input{accent-color:var(--accent)}
+/* 소스 표시 (BR · AMS · MX100) */
+.ft{font-size:10.5px;padding:1px 6px;border-radius:4px;font-family:var(--mono)}.fb{background:#EEF6F1;color:#1C6B45;border:1px solid #CFE6D8}.fa{background:#EEF3FE;color:#1F5BD6;border:1px solid #D3E0FB}.fm{background:#FFF8EC;color:#8A4E00;border:1px solid #F2D3A2}
+.pb{width:100%;height:6px;background:var(--line2);border-radius:3px;overflow:hidden;margin:8px 0}.pf{height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+.lv{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:12px;font-family:var(--mono);font-size:12px;line-height:1.8;max-height:260px;overflow-y:auto;color:var(--ink3)}.ll{white-space:pre-wrap;word-break:break-all}.li{color:var(--blue)}.lo{color:var(--green)}.lw{color:var(--amber)}.le{color:var(--red)}.ld{color:var(--tx3)}
+.sb{display:inline-block;font-size:11.5px;padding:2px 10px;border-radius:12px;font-weight:600}
+.rr{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line2)}.rr:last-child{border:0}.rn{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere;min-width:0}.rt{font-size:10.5px;padding:2px 8px;border-radius:10px;font-family:var(--mono)}
+.rt-m{background:#EEF3FE;color:#1F5BD6}.rt-c{background:#EEF6F1;color:#1C6B45}
 .it{font-size:12px;color:var(--tx2)}
 .fg{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:768px){.fg{grid-template-columns:1fr}}
 .fr{display:flex;align-items:center;gap:8px;margin-bottom:10px}.fl{width:120px;font-size:12px;color:var(--tx2);text-align:right;flex-shrink:0}.fi{flex:1}.fi input,.fi select{width:100%}.fu{font-size:11px;color:var(--tx3);min-width:30px}
-.tw{border:1px solid var(--bd);border-radius:8px;overflow:auto;max-height:320px}table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}th{background:var(--bg3);padding:8px 10px;text-align:right;font-weight:500;color:var(--tx2);position:sticky;top:0;z-index:1;white-space:nowrap}th:first-child,td:first-child{text-align:left}td{padding:6px 10px;text-align:right;border-top:1px solid var(--bd);white-space:nowrap}
-.cw{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:12px;height:300px;position:relative}.cc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cc label{font-size:12px;color:var(--tx2)}.cc select{padding:5px 8px;font-size:12px}
-.file-sel{border:1px solid var(--bd);border-radius:8px;max-height:150px;overflow-y:auto;margin-bottom:12px}
-.file-sel-item{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--bd);font-size:12px;font-family:var(--mono)}
+/* 표 — 머리 옅은 회색 · 굵게, 줄 사이 옅은 선 */
+.tw{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:320px}table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}th{background:var(--bg3);padding:8px 10px;text-align:right;font-weight:600;font-size:11.5px;color:var(--tx3);position:sticky;top:0;z-index:1;white-space:nowrap;font-family:var(--font)}th:first-child,td:first-child{text-align:left}td{padding:6px 10px;text-align:right;border-top:1px solid var(--line2);white-space:nowrap}
+.cw{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:12px;height:300px;position:relative}.cc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.cc label{font-size:12px;color:var(--tx2)}.cc select{padding:5px 8px;font-size:12px}
+.file-sel{border:1px solid var(--line);border-radius:8px;max-height:150px;overflow-y:auto;margin-bottom:12px}
+.file-sel-item{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line2);font-size:12px;font-family:var(--mono)}
 .file-sel-item:last-child{border:0}
-.file-sel-item input{accent-color:var(--teal)}
-select{background:var(--bg2);color:var(--tx);border:1px solid var(--bd2);border-radius:4px}
-select option{background:#fff;color:#1a1a2e}
+.file-sel-item:hover{background:var(--hover)}
+.file-sel-item input{accent-color:var(--accent)}
+select{background-color:var(--bg2);color:var(--tx);border:1px solid var(--bd2);border-radius:6px}
+select option{background:#fff;color:#151A21}
 </style>
 </head>
 <body>
@@ -62,11 +102,11 @@ const doUpdate=async()=>{if(!confirm('GitHub에서 최신 버전을 받고 서�
     else if(d.status==='uptodate'){alert(`ℹ️ ${d.message}`);setUpdating(false)}
     else{alert('❌ 업데이트 실패: '+d.message);setUpdating(false)}
   }catch(e){alert('❌ 연결 실패');setUpdating(false)}};
-return(<div className="app"><div className="hdr" style={{display:'flex',alignItems:'center',gap:10}}>
-  <h1>HPWD Data Manager</h1>
-  <span className="bdg">{verDate||'...'}</span>
-  <button onClick={doUpdate} disabled={updating} style={{fontSize:10,padding:'3px 10px',background:updating?'var(--bg3)':'rgba(59,130,246,.06)',border:'1px solid rgba(59,130,246,.25)',color:updating?'var(--tx3)':'#2563eb',borderRadius:5,cursor:updating?'wait':'pointer'}}>{updating?'⏳ 업데이트 중...':'🔄 업데이트'}</button>
-  <span style={{marginLeft:'auto',fontSize:10,color:'var(--tx3)'}}>리빙솔루션사업부 세탁기선행플랫폼Task 김진영 선임</span>
+return(<div className="app"><div className="hdr">
+  <h1>HPWD<span>Data Manager</span></h1>
+  <span className="bdg" title="설치된 버전 (마지막 업데이트)">{verDate||'...'}</span>
+  <button className="bt bs" onClick={doUpdate} disabled={updating} title="GitHub 에서 새 버전 받기 — 끝나면 Ctrl+F5">{updating?'⏳ 업데이트 중...':'🔄 업데이트'}</button>
+  <span className="who">리빙솔루션사업부 세탁기선행플랫폼Task 김진영 선임</span>
 </div>
 <div className="tabs">
   <button className={`tb ${tab==='merge'?'on':''}`} onClick={()=>setTab('merge')}>Merge</button>
@@ -75,15 +115,16 @@ return(<div className="app"><div className="hdr" style={{display:'flex',alignIte
   <button className={`tb ${tab==='viewer'?'on':''}`} onClick={()=>setTab('viewer')}>Visualization</button>
   <button className={`tb ${tab==='config'?'on':''}`} onClick={()=>setTab('config')}>Setting</button>
 </div>
+<div className="main">
 <div style={{display:tab==='merge'?'block':'none'}}>{cfg&&<MergeTab cfg={cfg} sid={sid} setSid={setSid} st={mergeSt} setSt={setMergeSt} setTab={setTab} setCalcAutoFiles={setCalcAutoFiles} setViewerAutoLoad={setViewerAutoLoad}/>}</div>
 <div style={{display:tab==='calc'?'block':'none'}}>{cfg&&<CalcTab cfg={cfg} setCfg={setCfg} sid={sid} setSid={setSid} st={calcSt} setSt={setCalcSt} setTab={setTab} setViewerAutoLoad={setViewerAutoLoad} calcAutoFiles={calcAutoFiles} clearCalcAutoFiles={()=>setCalcAutoFiles(null)}/>}</div>
 <div style={{display:tab==='formula'?'block':'none'}}><FormulaTab/></div>
 <div style={{display:tab==='viewer'?'block':'none'}}><ViewerTab cfg={cfg} autoLoad={viewerAutoLoad} clearAutoLoad={()=>setViewerAutoLoad(null)}/></div>
 <div style={{display:tab==='config'?'block':'none'}}>{cfg&&<CfgTab cfg={cfg} setCfg={setCfg}/>}</div>
-<div style={{marginTop:24,padding:'12px 16px',textAlign:'center',fontSize:10,color:'var(--tx3)',borderTop:'1px solid var(--bd)',opacity:.7}}>
+<div style={{marginTop:24,padding:'12px 16px',textAlign:'center',fontSize:11,color:'var(--tx3)',borderTop:'1px solid var(--line)'}}>
   © 2025 LG Electronics — 리빙솔루션사업부 세탁기선행플랫폼Task 김진영 선임 | HPWD Data Manager
 </div>
-</div>)}
+</div></div>)}
 
 // ═══ 공통: 경로 탐색 + 케이스 선택 ═══
 function PathSelector({sid,setSid,setSt,onSessionReady}){
@@ -150,12 +191,12 @@ const projChip=(()=>{const ds=fl.filter(e=>e.proj);if(!ds.length)return null;
   let txt,tone;
   if(okN===ds.length){txt=useDat?'AMS ← .dat (.proj ✓)'+(exBad?' · 일부 변수 못 읽음':''):useCsv?'AMS ← CSV (.dat·.proj 도 있음)':'.dat·.proj ✓';tone=useDat?(exBad?'warn':'ok'):'mute'}
   else{txt=`.dat ${ds.length-okN}개 ${hasN<ds.length?'.proj 없음':'.proj 안 맞음'}${useCsv?' → AMS ← CSV':''}`;tone=useCsv?'mute':'warn'}
-  const st=tone==='ok'?{background:'rgba(22,163,74,.1)',color:'#16a34a'}:tone==='warn'?{background:'rgba(234,179,8,.14)',color:'#b45309'}:{background:'var(--bg2)',color:'var(--tx3)'};
+  const st=tone==='ok'?{background:'rgba(22,163,74,.1)',color:'#1B7A4A'}:tone==='warn'?{background:'rgba(234,179,8,.14)',color:'#b45309'}:{background:'var(--bg2)',color:'var(--tx3)'};
   return<span title={tip} style={{fontSize:10,padding:'1px 6px',borderRadius:4,cursor:'help',...st}}>{tone==='warn'?'⚠️ ':''}{txt}</span>})();
 return<div key={c}>
 <div style={{display:'flex',alignItems:'center',gap:8,padding:'4px 0',fontSize:12}}><span style={{color:'var(--tx2)',minWidth:200}}>{c}</span><div style={{display:'flex',gap:4,alignItems:'center'}}>{f.br?.length>0&&<span className="ft fb" title={f.br.join('\n')}>BR×{f.br.length}</span>}{f.ams?.length>0&&<span className="ft fa" title={f.ams.join('\n')}>AMS×{f.ams.length}</span>}{f.mx100?.length>0&&<span className="ft fm" title={f.mx100.join('\n')}>MX×{f.mx100.length}</span>}{f.nidaq?.length>0&&<span title={f.nidaq.join('\n')} style={{fontSize:9,padding:'1px 6px',borderRadius:4,background:'rgba(168,85,247,.1)',color:'#a855f7'}}>NIDAQ×{f.nidaq.length}</span>}{unm[c]?.length>0&&<span title={unm[c].map(u=>`${u.file} — ${u.why}`).join('\n')} style={{fontSize:9,padding:'1px 6px',borderRadius:4,background:'rgba(234,179,8,.14)',color:'#b45309',cursor:'help'}}>미분류×{unm[c].length}</span>}{projChip}
   {fl.length>0&&<button className="bt bs" style={{fontSize:10,padding:'1px 8px',marginLeft:6}} onClick={()=>setOpenC(p=>{const q=new Set(p);q.has(c)?q.delete(c):q.add(c);return q})} title="이 케이스에서 쓸 파일과 소스를 고릅니다">파일 선택 {op?'▴':'▾'}</button>}
-  {plans[c]&&(plans[c].n!==1||plans[c].joined?.length>0||multi)&&<span style={{fontSize:10,color:plans[c].n===0?'#dc2626':'var(--blue)'}} title={(plans[c].runs||[]).map((r,i)=>`${i+1}회: `+['br','ams'].filter(k=>r[k]?.length).map(k=>runDesc(r,k)).join(' / ')).join('\n')}>→ 병합 {plans[c].n}회{plans[c].joined?.length>0?` · ${plans[c].joined.join(', ')}`:''}</span>}
+  {plans[c]&&(plans[c].n!==1||plans[c].joined?.length>0||multi)&&<span style={{fontSize:10,color:plans[c].n===0?'#B42318':'var(--blue)'}} title={(plans[c].runs||[]).map((r,i)=>`${i+1}회: `+['br','ams'].filter(k=>r[k]?.length).map(k=>runDesc(r,k)).join(' / ')).join('\n')}>→ 병합 {plans[c].n}회{plans[c].joined?.length>0?` · ${plans[c].joined.join(', ')}`:''}</span>}
   {nLearn>0&&!op&&!projChip&&<span style={{fontSize:10,color:'#b45309'}}>.dat {nLearn}개 형식 학습 필요</span>}
   {Object.keys(ovr[c]||{}).length>0&&<span style={{fontSize:10,color:'var(--blue)'}}>직접 고름 {Object.keys(ovr[c]).length}개</span>}
 </div></div>
@@ -196,8 +237,8 @@ return<div key={c}>
       {pick==='__path'&&<input className="pi" style={{fontSize:10,padding:'2px 6px',width:280}} placeholder="D:\실험\같은측정.csv" value={L.path||''} onChange={ev=>setLrn(p=>({...p,[k]:{...L,path:ev.target.value}}))}/>}
       <button className="bt bp" style={{fontSize:10,padding:'2px 10px'}} disabled={L.busy} onClick={()=>learnDat(c,e)}>{L.busy?'학습 중…':'형식 학습'}</button>
     </div>}
-    {L.res&&<div style={{margin:'2px 0 6px 22px',padding:'4px 8px',borderRadius:4,background:L.res.ok?'rgba(34,197,94,.08)':'rgba(239,68,68,.08)',color:'var(--tx2)'}}>
-      {L.res.ok?<b style={{color:'#16a34a'}}>✅ 형식 학습 성공 — 이제 이 형식의 .dat 는 AMS 로 읽힙니다</b>:<b style={{color:'#dc2626'}}>❌ 형식 학습 실패 — {L.res.why}</b>}
+    {L.res&&<div style={{margin:'2px 0 6px 22px',padding:'4px 8px',borderRadius:4,background:L.res.ok?'rgba(27,122,74,.08)':'rgba(180,35,24,.08)',color:'var(--tx2)'}}>
+      {L.res.ok?<b style={{color:'#1B7A4A'}}>✅ 형식 학습 성공 — 이제 이 형식의 .dat 는 AMS 로 읽힙니다</b>:<b style={{color:'#B42318'}}>❌ 형식 학습 실패 — {L.res.why}</b>}
       {L.res.value_pct!=null&&<div>검증: 값 {L.res.value_pct}% · 시각 {L.res.time_pct}% 일치 ({(L.res.rows||0).toLocaleString()}행) · 찾은 열 {L.res.columns}개 + 상태 열 {L.res.codes}개{L.res.unmapped?.length>0&&` · 위치 못 찾은 열 ${L.res.unmapped.length}개 (${L.res.unmapped.slice(0,6).join(', ')}${L.res.unmapped.length>6?' …':''})`}</div>}
       {(L.res.notes||[]).map((n,i)=><div key={i} style={{color:'var(--tx3)'}}>· {n}</div>)}
       {!L.res.ok&&L.res.look&&<div style={{color:'var(--tx3)'}}>파일: {fmtB(L.res.look.size)}{L.res.look.sig?` · 형식 서명 ${L.res.look.sig}`:''} · 엔트로피 {L.res.look.entropy}{L.res.look.record?` · 반복 기록 ${L.res.look.record}바이트 × ${L.res.look.records}개`:' · 반복 기록 없음'}</div>}
@@ -259,10 +300,10 @@ function VwSlots({getData,onLoad,onReset,defName,onDefault}){
           style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'pointer',fontWeight:isDef?600:400}}>{x.name}</span>
         <span style={{fontSize:8,color:'var(--tx3)',whiteSpace:'nowrap'}}>{x.timestamp?new Date(x.timestamp).toLocaleDateString():''}</span>
         <button onClick={()=>load(x.name)} style={{...sb,background:'var(--teal)',border:'1px solid var(--teal)',color:'#fff'}}>불러오기</button>
-        <button onClick={()=>del(x.name)} title="슬롯 삭제" style={{...sb,border:'1px solid rgba(239,68,68,.3)',background:0,color:'var(--red)',padding:'2px 4px'}}>×</button>
+        <button onClick={()=>del(x.name)} title="슬롯 삭제" style={{...sb,border:'1px solid rgba(180,35,24,.3)',background:0,color:'var(--red)',padding:'2px 4px'}}>×</button>
       </div>})}
     </div>
-    {msg&&<div style={{fontSize:9,color:'var(--teal)',marginTop:3}}>{msg}</div>}
+    {msg&&<div style={{fontSize:9,color:'var(--ok)',marginTop:3}}>{msg}</div>}
     <div style={{fontSize:8.5,color:'var(--tx3)',marginTop:3,lineHeight:1.45}}>슬롯 = 그래프(탭·변수·Y축 범위·글꼴) + 선 두께·크기·간격. ★ 시작 기본: 데이터를 불러오면 그 슬롯으로 그림 (같은 변수명 모드에서 저장한 것일 때). 서버에 저장돼 다른 PC 에서도 같음</div>
   </div>)
 }
@@ -318,7 +359,7 @@ function SaveSlots({category,getData,onLoad,label}){
           <span style={{flex:1,fontFamily:'var(--mono)',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={s.name}>{s.name}</span>
           <span className="it" style={{fontSize:9,whiteSpace:'nowrap'}}>{s.timestamp?new Date(s.timestamp).toLocaleDateString():''}</span>
           <button onClick={()=>{load(s.name);setOpen(false)}} style={{fontSize:9,padding:'2px 8px',background:'var(--teal)',border:'1px solid var(--teal)',color:'#fff',borderRadius:3,cursor:'pointer'}}>불러오기</button>
-          <button onClick={()=>del(s.name)} style={{fontSize:9,padding:'2px 5px',border:'1px solid rgba(239,68,68,.3)',background:0,color:'var(--red)',borderRadius:3,cursor:'pointer'}}>×</button>
+          <button onClick={()=>del(s.name)} style={{fontSize:9,padding:'2px 5px',border:'1px solid rgba(180,35,24,.3)',background:0,color:'var(--red)',borderRadius:3,cursor:'pointer'}}>×</button>
         </div>)}
       </div>
     </div>}
@@ -386,7 +427,7 @@ return(<div>
       </div>
       <div style={{border:'1px solid var(--bd,#e4e2dc)',borderRadius:6,overflow:'hidden',maxHeight:120,overflowY:'auto',marginBottom:8}}>
         {cases.map(c=><div key={c} style={{display:'flex',alignItems:'center',gap:8,padding:'5px 10px',borderBottom:'1px solid var(--bd,#f0efe8)',cursor:'pointer',opacity:selCases.has(c)?1:.4}} onClick={()=>togCase(c)}>
-          <input type="checkbox" checked={selCases.has(c)} readOnly style={{accentColor:'var(--blue,#2563eb)'}}/>
+          <input type="checkbox" checked={selCases.has(c)} readOnly style={{accentColor:'var(--blue,#2F6FEB)'}}/>
           <span style={{fontSize:13}}>{c}</span>
         </div>)}
       </div>
@@ -405,13 +446,13 @@ return(<div>
         </div>
       </div>
       {Object.entries(caseFiles).map(([caseName,files])=>files.length>0&&<div key={caseName} style={{marginBottom:6}}>
-        <div style={{fontSize:11,color:'var(--teal,#0d9488)',fontWeight:500,marginBottom:2,paddingLeft:4}}>{caseName}</div>
+        <div style={{fontSize:11,color:'var(--teal,#C00C3F)',fontWeight:500,marginBottom:2,paddingLeft:4}}>{caseName}</div>
         <div className="file-sel">
           {files.map(f=><div key={f.path} className="file-sel-item" style={{opacity:selFiles.has(f.path)?1:.4}}>
             <input type="checkbox" checked={selFiles.has(f.path)} onChange={()=>togFile(f.path)}/>
             <span style={{flex:1}}>{f.name}</span>
-            {f.has_calc&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:4,background:'rgba(34,197,94,.1)',color:'var(--green,#22c55e)'}}>calc</span>}
-            {f.has_merged&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:4,background:'rgba(20,184,166,.1)',color:'var(--teal,#0d9488)'}}>merged</span>}
+            {f.has_calc&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:4,background:'rgba(27,122,74,.1)',color:'var(--green,#1B8A6B)'}}>calc</span>}
+            {f.has_merged&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:4,background:'rgba(192,12,63,.1)',color:'var(--teal,#C00C3F)'}}>merged</span>}
             <span className="it">{(f.size/1024).toFixed(0)} KB</span>
           </div>)}
         </div>
@@ -445,7 +486,7 @@ return(<>
 {results.length>0&&<div style={{marginTop:14}}><div className="ct">결과 파일 ({results.length}개)</div>
 <div style={{fontSize:10,color:'var(--tx3)',marginBottom:6}}>💾 원본 데이터 폴더 + results 폴더에 자동 저장됨</div>
 {results.map(f=><div key={f} className="rr"><div style={{display:'flex',alignItems:'center',gap:8}}><span className="rn">{f}</span><span className={`rt ${f.includes('_merged')?'rt-m':'rt-c'}`}>{f.includes('_merged')?'merged':'calc'}</span></div><div style={{display:'flex',gap:6}}>{onPreview&&<button className="bt bs" onClick={()=>onPreview(f)}>미리보기</button>}<span style={{fontSize:10,color:'var(--green)'}}>✅ 저장됨</span></div></div>)}</div>}
-{st.error&&<div style={{marginTop:12,padding:12,background:'rgba(239,68,68,.1)',border:'1px solid rgba(239,68,68,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{st.error}</div>}
+{st.error&&<div style={{marginTop:12,padding:12,background:'rgba(180,35,24,.1)',border:'1px solid rgba(180,35,24,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{st.error}</div>}
 </>)}
 
 // ═══ Merge 탭 ═══
@@ -658,14 +699,14 @@ return(<div>
             return(<div key={col} style={{display:'grid',gridTemplateColumns:'32px 1fr 1fr 96px 70px 70px 70px',gap:0,padding:'5px 12px',borderTop:'1px solid var(--bd)',alignItems:'center',fontSize:12}}>
               <input type="checkbox" checked={!!vs.include} onChange={e=>setVar(col,'include',e.target.checked)} style={{accentColor:'var(--teal)'}}/>
               <span style={{fontFamily:'var(--mono)',fontSize:11,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',color:hasRename?'var(--tx3)':'var(--tx)',opacity:dim,cursor:'pointer'}} title={col+(vs.include?'':'\n(클릭하면 체크)')} onClick={()=>!vs.include&&setVar(col,'include',true)}>{col}</span>
-              <input type="text" value={vs.rename||''} onChange={e=>editVar(col,'rename',e.target.value)} placeholder={info.std||col} title="입력하면 자동으로 체크됩니다" style={{fontSize:11,padding:'3px 6px',background:hasRename?'rgba(59,130,246,.08)':'var(--bg)',borderColor:hasRename?'rgba(59,130,246,.3)':'var(--bd2)',fontFamily:'var(--mono)',opacity:vs.include?1:.7}}/>
+              <input type="text" value={vs.rename||''} onChange={e=>editVar(col,'rename',e.target.value)} placeholder={info.std||col} title="입력하면 자동으로 체크됩니다" style={{fontSize:11,padding:'3px 6px',background:hasRename?'rgba(47,111,235,.08)':'var(--bg)',borderColor:hasRename?'rgba(47,111,235,.3)':'var(--bd2)',fontFamily:'var(--mono)',opacity:vs.include?1:.7}}/>
               <span style={{display:'flex',flexDirection:'column',alignItems:'flex-start',gap:1,opacity:dim}}>
                 <span className={`ft ${info.source==='BR'?'fb':info.source==='AMS'?'fa':'fm'}`} title={(info.files||[]).length?'이 변수가 있는 파일:\n'+info.files.join('\n'):''}>{info.source}</span>
                 {part&&<span title={'이 변수가 있는 파일:\n'+info.files.join('\n')} style={{fontSize:9,color:'var(--tx3)',maxWidth:'100%',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'help'}}>{info.files.map(f=>f.replace(/\.[^.]+$/,'')).join(', ')}</span>}
                 {auto&&<span title={autoTip} style={{fontSize:9,color:'var(--teal)',cursor:'help',whiteSpace:'nowrap'}}>{info.auto_mode==='infer'?'자동 판정':`자동 ×${info.auto_scale}`}</span>}
               </span>
-              <input type="text" inputMode="decimal" value={vs.weight??''} onChange={e=>editVar(col,'weight',e.target.value)} title={autoTip||'출력 = 원본 × Weight + Bias'} style={{width:60,fontSize:11,padding:'3px 5px',textAlign:'center',background:isModified?'rgba(20,184,166,.08)':'var(--bg)',opacity:vs.include?1:.7}}/>
-              <input type="text" inputMode="decimal" value={vs.bias??''} onChange={e=>editVar(col,'bias',e.target.value)} style={{width:60,fontSize:11,padding:'3px 5px',textAlign:'center',background:isModified?'rgba(20,184,166,.08)':'var(--bg)',opacity:vs.include?1:.7}}/>
+              <input type="text" inputMode="decimal" value={vs.weight??''} onChange={e=>editVar(col,'weight',e.target.value)} title={autoTip||'출력 = 원본 × Weight + Bias'} style={{width:60,fontSize:11,padding:'3px 5px',textAlign:'center',background:isModified?'rgba(192,12,63,.08)':'var(--bg)',opacity:vs.include?1:.7}}/>
+              <input type="text" inputMode="decimal" value={vs.bias??''} onChange={e=>editVar(col,'bias',e.target.value)} style={{width:60,fontSize:11,padding:'3px 5px',textAlign:'center',background:isModified?'rgba(192,12,63,.08)':'var(--bg)',opacity:vs.include?1:.7}}/>
               <button className="bt bs" style={{padding:'2px 6px',fontSize:10}} onClick={()=>resetVar(col)} disabled={!canReset} title="스캔 기본값으로 되돌리기">리셋</button>
             </div>)})}
         </div>
@@ -679,7 +720,7 @@ return(<div>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
       <div className="ct" style={{margin:0}}>Merge 실행</div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
-        <span className="sb" style={{background:st.status==='done'?'rgba(34,197,94,.1)':st.status==='processing'?'rgba(74,158,255,.1)':st.status==='error'?'rgba(239,68,68,.1)':'rgba(245,158,11,.1)',color:st.status==='done'?'var(--green)':st.status==='processing'?'var(--blue)':st.status==='error'?'var(--red)':'var(--amber)'}}>{st.status}</span>
+        <span className="sb" style={{background:st.status==='done'?'rgba(27,122,74,.1)':st.status==='processing'?'rgba(47,111,235,.1)':st.status==='error'?'rgba(180,35,24,.1)':'rgba(245,158,11,.1)',color:st.status==='done'?'var(--green)':st.status==='processing'?'var(--blue)':st.status==='error'?'var(--red)':'var(--amber)'}}>{st.status}</span>
         <button className="bt bg" onClick={runMerge} disabled={st.status==='processing'}>{st.status==='processing'?'처리 중...':'Merge 실행'}</button>
       </div>
     </div>
@@ -689,11 +730,11 @@ return(<div>
       <button className="bt bg" onClick={()=>{
         setCalcAutoFiles(st.merge_results);
         setTab('calc');
-      }} style={{background:'#3b82f6',borderColor:'#3b82f6'}}>🧮 Calculation으로 → ({st.merge_results.length}개 파일)</button>
+      }} style={{}}>🧮 Calculation으로 → ({st.merge_results.length}개 파일)</button>
       <button className="bt bg" onClick={()=>{
         setViewerAutoLoad?.({files:st.merge_results,mode:'merge'});
         setTab('viewer');
-      }} style={{marginLeft:8,background:'var(--teal)',borderColor:'var(--teal)'}}>📊 바로 그래프 보기 →</button>
+      }} style={{marginLeft:8,background:'var(--bg2)',borderColor:'var(--bd2)',color:'var(--ink2)'}}>📊 바로 그래프 보기 →</button>
       <span className="it" style={{marginLeft:8}}>Calculation 없이 merged 파일을 원본(Merge) 모드로 표시</span>
     </div>}
   </div>}
@@ -840,7 +881,7 @@ return(<div>
         <button className="bt bs" onClick={()=>setSelFiles(new Set(results.map(r=>r.name)))}>전체</button>
         <button className="bt bs" onClick={()=>setSelFiles(new Set())}>해제</button>
         <button className="bt bs" onClick={loadResults}>새로고침</button>
-        <button className="bt bs" style={{borderColor:'rgba(239,68,68,.3)',color:'var(--red)'}} onClick={async()=>{
+        <button className="bt bs" style={{borderColor:'rgba(180,35,24,.3)',color:'var(--red)'}} onClick={async()=>{
           if(!selFiles.size)return;if(!confirm(`선택된 ${selFiles.size}개 파일을 삭제하시겠습니까?`))return;
           for(const fn of selFiles){try{await fetch(`${API}/api/results/${encodeURIComponent(fn)}`,{method:'DELETE'})}catch(e){}}
           setSelFiles(new Set());loadResults();
@@ -861,7 +902,7 @@ return(<div>
       <div className="ct" style={{margin:0}}>변수 매핑 (Merged → Calc)</div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
         <span className="it">{matchedCount}/{calcVars.length}개 연결</span>
-        {unmatched.length>0&&<span style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'rgba(239,68,68,.1)',color:'var(--red)'}}>필수 {unmatched.length}개 누락</span>}
+        {unmatched.length>0&&<span style={{fontSize:11,padding:'2px 8px',borderRadius:10,background:'rgba(180,35,24,.1)',color:'var(--red)'}}>필수 {unmatched.length}개 누락</span>}
         <span style={{fontSize:10,color:'var(--tx3)',transition:'.2s',transform:mapOpen?'rotate(180deg)':''}}>▼</span>
       </div>
     </div>
@@ -890,16 +931,16 @@ return(<div>
             {calcVars.filter(v=>v.category===cat).map(v=>{
               const matched=mapping[v.key];
               const isMissing=v.required&&!matched;
-              return(<div key={v.key} style={{display:'grid',gridTemplateColumns:'1fr 30px 1fr',gap:0,padding:'6px 12px',borderTop:'1px solid var(--bd)',alignItems:'center',background:isMissing?'rgba(239,68,68,.04)':'transparent'}}>
+              return(<div key={v.key} style={{display:'grid',gridTemplateColumns:'1fr 30px 1fr',gap:0,padding:'6px 12px',borderTop:'1px solid var(--bd)',alignItems:'center',background:isMissing?'rgba(180,35,24,.04)':'transparent'}}>
                 <div style={{display:'flex',alignItems:'center',gap:6}}>
                   <span style={{fontFamily:'var(--mono)',fontSize:11}}>{v.key}</span>
-                  {v.required&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:8,background:'rgba(239,68,68,.1)',color:'var(--red)'}}>필수</span>}
+                  {v.required&&<span style={{fontSize:9,padding:'1px 5px',borderRadius:8,background:'rgba(180,35,24,.1)',color:'var(--red)'}}>필수</span>}
                   <span style={{fontSize:10,color:'var(--tx3)'}}>{v.label}</span>
                 </div>
                 <span style={{textAlign:'center',color:'var(--tx3)',fontSize:11}}>←</span>
-                <select value={matched||''} onChange={e=>setMap(v.key,e.target.value)} style={{fontSize:11,padding:'4px 6px',background:matched?'var(--bg)':'rgba(239,68,68,.06)',borderColor:isMissing?'rgba(239,68,68,.3)':'var(--bd2)',color:'var(--tx)'}}>
-                  <option value="" style={{background:'#fff',color:'#1a1a2e'}}>— 미연결 —</option>
-                  {mergedCols.map(c=><option key={c} value={c} style={{background:'#fff',color:'#1a1a2e'}}>{c}</option>)}
+                <select value={matched||''} onChange={e=>setMap(v.key,e.target.value)} style={{fontSize:11,padding:'4px 6px',background:matched?'var(--bg)':'rgba(180,35,24,.06)',borderColor:isMissing?'rgba(180,35,24,.3)':'var(--bd2)',color:'var(--tx)'}}>
+                  <option value="" style={{background:'#fff',color:'#151A21'}}>— 미연결 —</option>
+                  {mergedCols.map(c=><option key={c} value={c} style={{background:'#fff',color:'#151A21'}}>{c}</option>)}
                 </select>
               </div>)})}
           </div>
@@ -982,7 +1023,7 @@ return(<div>
     <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:14}}>
       <div className="ct" style={{margin:0}}>Calculation 실행</div>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
-        {st&&<span className="sb" style={{background:st.status==='done'?'rgba(34,197,94,.1)':st.status==='processing'?'rgba(74,158,255,.1)':st.status==='error'?'rgba(239,68,68,.1)':'rgba(245,158,11,.1)',color:st.status==='done'?'var(--green)':st.status==='processing'?'var(--blue)':st.status==='error'?'var(--red)':'var(--amber)'}}>{st.status}</span>}
+        {st&&<span className="sb" style={{background:st.status==='done'?'rgba(27,122,74,.1)':st.status==='processing'?'rgba(47,111,235,.1)':st.status==='error'?'rgba(180,35,24,.1)':'rgba(245,158,11,.1)',color:st.status==='done'?'var(--green)':st.status==='processing'?'var(--blue)':st.status==='error'?'var(--red)':'var(--amber)'}}>{st.status}</span>}
         <button className="bt bg" onClick={runCalc} disabled={st?.status==='processing'||!selFiles.size}>{st?.status==='processing'?'계산 중...':'Calculation 실행'}</button>
       </div>
     </div>
@@ -1009,10 +1050,10 @@ class ErrorBound extends React.Component{
   constructor(p){super(p);this.state={err:null,info:null}}
   static getDerivedStateFromError(e){return{err:e}}
   componentDidCatch(e,info){this.setState({info});console.error('ErrorBound:',e,info)}
-  render(){if(this.state.err)return React.createElement('div',{style:{padding:16,margin:8,background:'rgba(239,68,68,.1)',border:'1px solid rgba(239,68,68,.3)',borderRadius:10}},
-    React.createElement('div',{style:{fontSize:14,fontWeight:500,color:'#ef4444',marginBottom:8}},'⚠️ 렌더링 오류'),
-    React.createElement('pre',{style:{fontSize:11,color:'#ef4444',whiteSpace:'pre-wrap',fontFamily:'var(--mono)'}},String(this.state.err)),
-    React.createElement('button',{onClick:()=>this.setState({err:null,info:null}),style:{marginTop:8,padding:'4px 12px',borderRadius:6,border:'1px solid #ef4444',background:'transparent',color:'#ef4444',cursor:'pointer'}},'다시 시도'));
+  render(){if(this.state.err)return React.createElement('div',{style:{padding:16,margin:8,background:'rgba(180,35,24,.1)',border:'1px solid rgba(180,35,24,.3)',borderRadius:10}},
+    React.createElement('div',{style:{fontSize:14,fontWeight:500,color:'#D92D20',marginBottom:8}},'⚠️ 렌더링 오류'),
+    React.createElement('pre',{style:{fontSize:11,color:'#D92D20',whiteSpace:'pre-wrap',fontFamily:'var(--mono)'}},String(this.state.err)),
+    React.createElement('button',{onClick:()=>this.setState({err:null,info:null}),style:{marginTop:8,padding:'4px 12px',borderRadius:6,border:'1px solid #D92D20',background:'transparent',color:'#D92D20',cursor:'pointer'}},'다시 시도'));
   return this.props.children}
 }
 
@@ -1219,9 +1260,26 @@ function FormulaTab(){
 }
 
 // ═══ Viewer 헬퍼 ═══
-const VW_COLORS=['#3b82f6','#22c55e','#ef4444','#f59e0b','#a78bfa','#ec4899','#14b8a6','#f97316'];
-const VW_ZC=['rgba(59,130,246,.08)','rgba(34,197,94,.08)','rgba(239,68,68,.08)','rgba(245,158,11,.08)'];
-const VW_ZB=['rgba(59,130,246,.3)','rgba(34,197,94,.3)','rgba(239,68,68,.3)','rgba(245,158,11,.3)'];
+// 케이스 색 20 — LG 레드에서 시작해 흰 배경에서 잘 보이고(L* 34~62) 서로 가장 멀게 고른 순서 (CIEDE2000 최소 차이: 10색 22, 20색 15)
+// 21번째부터는 황금각으로 색상을 돌려 만듦 → 케이스가 아무리 많아도 겹치지 않음
+const VW_COLORS=['#C00C3F','#1FAD1F','#2F96DA','#C78623','#622FDA','#246B60','#6B4B24','#DF49C1','#61721D','#DF6749',
+  '#29A3A3','#1A5D93','#931A75','#7A828F','#999933','#1A9369','#A34729','#C95E79','#1A7B93','#945EC9'];
+// ═══ 그래프 기본 모양 (LG 클린 라이트 — multidrum 새 화면과 같은 격자·축·글자 색) ═══
+// 그래프마다 따로 정하지 않은 글꼴 · 격자 · 축 · 범례 · 툴팁은 이 값. Plotly.newPlot / react 에 template 로 넣음
+const LG_FONT='"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif';
+const LG_AXIS={gridcolor:'#ECEFF3',linecolor:'#DEE2E8',zerolinecolor:'#DEE2E8',tickcolor:'#DEE2E8',tickfont:{color:'#687180'},title:{font:{color:'#353D49'}}};
+const LG_PLOT_TEMPLATE={layout:{font:{family:LG_FONT,color:'#353D49',size:12},colorway:VW_COLORS,paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'#FFFFFF',
+  title:{font:{color:'#151A21'}},xaxis:LG_AXIS,yaxis:LG_AXIS,legend:{font:{color:'#353D49'}},hoverlabel:{bordercolor:'#DEE2E8',font:{family:LG_FONT,size:12}}}};
+if(window.Plotly&&!Plotly.__lg){const wrapPlot=fn=>function(gd,data,layout,config){
+    if(layout&&typeof layout==='object'&&!Array.isArray(layout)&&!layout.template)layout={...layout,template:LG_PLOT_TEMPLATE};
+    return fn.call(this,gd,data,layout,config)};
+  Plotly.newPlot=wrapPlot(Plotly.newPlot);Plotly.react=wrapPlot(Plotly.react);Plotly.__lg=true}
+const vwColor=i=>{i=Math.max(0,i|0);if(i<VW_COLORS.length)return VW_COLORS[i];
+  const k=i-VW_COLORS.length,h=(k*137.508+17)%360,l=[.38,.5,.44][k%3],sa=[.62,.55,.7][Math.floor(k/2)%3];   // HSL → #rrggbb (색 고르기 칸에도 그대로)
+  const a=sa*Math.min(l,1-l),f=n=>{const q=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(q-3,9-q,1)))).toString(16).padStart(2,'0')};
+  return'#'+f(0)+f(8)+f(4)};
+const VW_ZC=['rgba(47,111,235,.08)','rgba(27,122,74,.08)','rgba(180,35,24,.08)','rgba(245,158,11,.08)'];
+const VW_ZB=['rgba(47,111,235,.3)','rgba(27,122,74,.3)','rgba(180,35,24,.3)','rgba(245,158,11,.3)'];
 function smSMA(a,w){const n=a.length,o=new Float64Array(n),h=w>>1;for(let i=0;i<n;i++){const lo=Math.max(0,i-h),hi=Math.min(n-1,i+h);let s=0;for(let j=lo;j<=hi;j++)s+=a[j];o[i]=s/(hi-lo+1)}return Array.from(o)}
 function smEMA(a,w){const al=2/(w+1),o=new Float64Array(a.length);o[0]=a[0];for(let i=1;i<a.length;i++)o[i]=al*a[i]+(1-al)*o[i-1];return Array.from(o)}
 function vSmooth(a,m,w){return m==='EMA'?smEMA(a,w):smSMA(a,w)}
@@ -1235,8 +1293,8 @@ function specVol(T,W){return(8.3145/28.9645*(T+273.15))*(1+1.6078*W)/P_ATM*1000}
 
 // 습공기 배경선 (한 번만 생성)
 const PSYCH_BG=(()=>{const out=[];
-  [.1,.2,.3,.4,.5,.6,.7,.8,.9,1].forEach(rh=>{const tA=[],wA=[];for(let t=-5;t<=65;t+=.5){const w=wFromRH(t,rh);if(w>=0&&w<=.035){tA.push(t);wA.push(w)}}out.push({x:tA,y:wA,mode:'lines',line:{color:'rgba(59,130,246,0.3)',width:rh===1?2.5:.8},showlegend:false,hoverinfo:'skip'})});
-  for(let h=10;h<=140;h+=10){const tA=[],wA=[];for(let t=-5;t<=70;t++){const w=(h-1.006*t)/(2501+1.86*t);if(w>=0&&w<=.035){tA.push(t);wA.push(w)}}if(tA.length>2)out.push({x:tA,y:wA,mode:'lines',line:{color:'rgba(239,68,68,0.25)',width:.7,dash:'dot'},showlegend:false,hoverinfo:'skip'})}
+  [.1,.2,.3,.4,.5,.6,.7,.8,.9,1].forEach(rh=>{const tA=[],wA=[];for(let t=-5;t<=65;t+=.5){const w=wFromRH(t,rh);if(w>=0&&w<=.035){tA.push(t);wA.push(w)}}out.push({x:tA,y:wA,mode:'lines',line:{color:'rgba(47,111,235,0.3)',width:rh===1?2.5:.8},showlegend:false,hoverinfo:'skip'})});
+  for(let h=10;h<=140;h+=10){const tA=[],wA=[];for(let t=-5;t<=70;t++){const w=(h-1.006*t)/(2501+1.86*t);if(w>=0&&w<=.035){tA.push(t);wA.push(w)}}if(tA.length>2)out.push({x:tA,y:wA,mode:'lines',line:{color:'rgba(180,35,24,0.25)',width:.7,dash:'dot'},showlegend:false,hoverinfo:'skip'})}
   return out;
 })();
 
@@ -1356,19 +1414,19 @@ function ProjChannelsDialog({data,onClose}){
     <div onMouseDown={e=>e.stopPropagation()} style={{background:'var(--bg)',border:'1px solid var(--bd2)',borderRadius:10,padding:18,width:'min(1000px,100%)',maxHeight:'90vh',display:'flex',flexDirection:'column',boxShadow:'0 12px 36px rgba(0,0,0,.25)'}}>
       <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:8}}>
         <div style={{fontSize:14,fontWeight:600}}>프로젝트 파일 채널 — {d.proj}</div>
-        <span style={{fontSize:10,padding:'1px 6px',borderRadius:4,...(d.match?{background:'rgba(22,163,74,.1)',color:'#16a34a'}:{background:'rgba(234,179,8,.14)',color:'#b45309'})}}>{d.match?'이 .dat 와 맞음':'⚠️ 이 .dat 와 안 맞음'}</span>
+        <span style={{fontSize:10,padding:'1px 6px',borderRadius:4,...(d.match?{background:'rgba(22,163,74,.1)',color:'#1B7A4A'}:{background:'rgba(234,179,8,.14)',color:'#b45309'})}}>{d.match?'이 .dat 와 맞음':'⚠️ 이 .dat 와 안 맞음'}</span>
         <span style={{flex:1}}/><button className="bt bs" onClick={onClose}>닫기</button>
       </div>
       <div style={{fontSize:11,color:'var(--tx2)',lineHeight:1.7,marginBottom:8}}>
         <div>· 계측 채널 <b>{d.n_normal}개</b> — 모두 읽음 (각 4바이트 값)</div>
         <div>· 통신 패킷(STX~ETX, {d.etx-d.stx-1}바이트) 안 채널 <b>{d.n_smart}개</b> — 앱이 읽는 것(✓) {d.n_smart_read}개 · 앱은 원 코드처럼 패킷에서 {d.n_app_smart}개 값을 정해진 바이트 위치로 꺼냄{(d.extra||[]).some(f=>f.pos!=null)?' + 아래 추가 변수':''}</div>
         <div>· 채널 속성: {at.join(', ')||'-'}</div>
-        {d.pos_check?<div style={{color:d.pos_check.ok?'#16a34a':'#b45309'}}>· {d.pos_check.ok
+        {d.pos_check?<div style={{color:d.pos_check.ok?'#1B7A4A':'#b45309'}}>· {d.pos_check.ok
           ?`숫자 속성 '${d.pos_check.attr}'${{bit:' (비트 위치 ÷8)',last:' (값의 마지막 바이트 위치)'}[d.pos_check.tf]||''} 이 원 코드의 바이트 위치와 ${d.pos_check.matched[1]}개 중 ${d.pos_check.matched[0]}개 일치${d.pos_check.shift?` (차이 ${d.pos_check.shift})`:''} → 패킷 채널의 위치 정보로 확인됨 (이름이 달라도 같은 위치면 ✓)`
           :`패킷 채널의 위치 정보 확인 안 됨 — ${d.pos_check.why}`}</div>
-        :<div style={{color:h&&h.matched>=Math.max(3,h.known*0.7)?'#16a34a':'#b45309'}}>· {h?`숫자 속성 '${h.attr}' 이 원 코드의 바이트 위치와 ${h.known}개 중 ${h.matched}개 일치${h.shift?` (차이 ${h.shift})`:''}${h.matched>=Math.max(3,h.known*0.7)?' → 패킷 채널의 위치 정보로 보임':' → 위치 정보로 보기 어려움'}`:'통신 패킷 채널에 원 코드 바이트 위치와 견줄 숫자 속성이 없음 (이름이 같은 채널이 3개 미만이거나 위치 속성 없음)'}</div>}
-        {(d.found_log||[]).map((m,i)=><div key={'fl'+i} style={{color:'#16a34a'}}>· {m.replace(/^\[ams_dat\]\s*/,'')}</div>)}
-        {(d.extra||[]).map(f=><div key={f.name} style={{color:f.pos!=null||f.normal?'#16a34a':f.missing?'var(--tx2)':'#b45309'}}>· 원 코드 외 추가 변수 <b>{f.name}</b>{f.std?` (→ ${f.std})`:''}: {f.normal
+        :<div style={{color:h&&h.matched>=Math.max(3,h.known*0.7)?'#1B7A4A':'#b45309'}}>· {h?`숫자 속성 '${h.attr}' 이 원 코드의 바이트 위치와 ${h.known}개 중 ${h.matched}개 일치${h.shift?` (차이 ${h.shift})`:''}${h.matched>=Math.max(3,h.known*0.7)?' → 패킷 채널의 위치 정보로 보임':' → 위치 정보로 보기 어려움'}`:'통신 패킷 채널에 원 코드 바이트 위치와 견줄 숫자 속성이 없음 (이름이 같은 채널이 3개 미만이거나 위치 속성 없음)'}</div>}
+        {(d.found_log||[]).map((m,i)=><div key={'fl'+i} style={{color:'#1B7A4A'}}>· {m.replace(/^\[ams_dat\]\s*/,'')}</div>)}
+        {(d.extra||[]).map(f=><div key={f.name} style={{color:f.pos!=null||f.normal?'#1B7A4A':f.missing?'var(--tx2)':'#b45309'}}>· 원 코드 외 추가 변수 <b>{f.name}</b>{f.std?` (→ ${f.std})`:''}: {f.normal
           ?`계측 채널로 읽음 (${f.col})`
           :f.pos!=null
           ?`읽음 — 패킷 ${f.pos}${f.size===2?'~'+(f.pos+1):''} (${f.size}바이트${f.a&&f.a!==1?`, ×${f.a}`:''}) · ${f.how||''}${f.matched?`, 원 코드 위치와 ${f.matched[1]}개 중 ${f.matched[0]}개 일치`:''}${f.learned?`, ${(f.learned.agree*100).toFixed(1)}% 일치`:''}${f.note?` · ${f.note}`:''}`
@@ -1383,12 +1441,12 @@ function ProjChannelsDialog({data,onClose}){
       <div style={{overflow:'auto',border:'1px solid var(--bd)',borderRadius:6,flex:1,minHeight:120}}>
         <table style={{borderCollapse:'collapse',fontSize:11,width:'100%',textAlign:'left'}}>
           <thead><tr style={{position:'sticky',top:0,background:'var(--bg3)'}}>{['#','구역',...at,'앱 열','읽음'].map(k=><th key={k} style={{textAlign:'left',padding:'4px 6px',borderBottom:'1px solid var(--bd)',whiteSpace:'nowrap'}}>{k}</th>)}</tr></thead>
-          <tbody>{(d.rows||[]).map((r,i)=><tr key={i} style={{background:r.zone==='smart'?'rgba(37,99,235,.04)':r.zone==='normal'?'transparent':'var(--bg2)'}}>
+          <tbody>{(d.rows||[]).map((r,i)=><tr key={i} style={{background:r.zone==='smart'?'rgba(47,111,235,.04)':r.zone==='normal'?'transparent':'var(--bg2)'}}>
             <td style={{padding:'2px 6px',color:'var(--tx3)',textAlign:'left'}}>{i+1}</td>
             <td style={{padding:'2px 6px',whiteSpace:'nowrap',textAlign:'left'}}>{zl[r.zone]}</td>
             {at.map(k=><td key={k} style={{padding:'2px 6px',fontFamily:'var(--mono)',whiteSpace:'nowrap',textAlign:'left'}}>{r.attrs[k]??''}</td>)}
-            <td style={{padding:'2px 6px',fontFamily:'var(--mono)',whiteSpace:'nowrap',color:'var(--tx2)',textAlign:'left'}}>{r.col||''}{r.std&&<span style={{color:'#2563eb'}}> → {r.std}</span>}{r.pos&&<span style={{color:'var(--tx3)'}}> ({r.pos})</span>}</td>
-            <td style={{padding:'2px 6px',textAlign:'center'}}>{r.read==null?'':r.read?<span style={{color:'#16a34a'}}>✓</span>:<span style={{color:'var(--tx3)'}}>–</span>}</td>
+            <td style={{padding:'2px 6px',fontFamily:'var(--mono)',whiteSpace:'nowrap',color:'var(--tx2)',textAlign:'left'}}>{r.col||''}{r.std&&<span style={{color:'#2F6FEB'}}> → {r.std}</span>}{r.pos&&<span style={{color:'var(--tx3)'}}> ({r.pos})</span>}</td>
+            <td style={{padding:'2px 6px',textAlign:'center'}}>{r.read==null?'':r.read?<span style={{color:'#1B7A4A'}}>✓</span>:<span style={{color:'var(--tx3)'}}>–</span>}</td>
           </tr>)}</tbody>
         </table>
       </div>
@@ -1675,7 +1733,7 @@ return(<div>
         <button className={`bt bs ${filterMode==='formula'?'on':''}`} style={filterMode==='formula'?{background:'var(--teal)',borderColor:'var(--teal)',color:'#fff'}:{}} onClick={selFormula}>formula</button>
         <button className="bt bs" onClick={selNone}>해제</button>
         <button className="bt bs" onClick={reloadFiles}>새로고침</button>
-        <button className="bt bs" style={{borderColor:'rgba(239,68,68,.3)',color:'var(--red)'}} onClick={async()=>{
+        <button className="bt bs" style={{borderColor:'rgba(180,35,24,.3)',color:'var(--red)'}} onClick={async()=>{
           if(!selFiles.size)return;if(!confirm(`선택된 ${selFiles.size}개 파일을 삭제하시겠습니까?`))return;
           let ok=0,fail=0;
           for(const fn of selFiles){try{const r=await fetch(`${API}/api/results/${encodeURIComponent(fn)}`,{method:'DELETE'});if(r.ok)ok++;else{fail++;console.error('삭제 실패:',fn,r.status)}}catch(e){fail++;console.error('삭제 에러:',fn,e)}}
@@ -1774,13 +1832,13 @@ return(<div>
       const listDnd={
         onDragOver:e=>{if(dndRef.current&&!e.isDefaultPrevented()&&dropAt!==null){setDropAt(null);hoverRef.current={}}},
         onDragLeave:e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))setDropAt(null)}};
-      const dropHi=to=>dropAt===to?{background:'rgba(13,148,136,.14)',boxShadow:'inset 0 0 0 2px var(--teal)'}:{};
+      const dropHi=to=>dropAt===to?{background:'rgba(192,12,63,.14)',boxShadow:'inset 0 0 0 2px var(--teal)'}:{};
 
       // 들여쓰기 + 세로 안내선 (각 상위 단계의 ▼ 아래에 선)
       const STEP=18;
       const guides=n=>Array.from({length:n},(_,i)=><span key={'g'+i} style={{position:'absolute',left:16+i*STEP,top:0,bottom:0,width:1,background:'var(--bd2)',pointerEvents:'none'}}/>);
       const icoBtn={fontSize:9,padding:'1px 5px',border:'1px solid var(--bd2)',background:'var(--bg)',color:'var(--tx3)',borderRadius:3,cursor:'pointer'};
-      const delBtn={fontSize:9,padding:'1px 5px',border:'1px solid rgba(239,68,68,.3)',background:'rgba(239,68,68,.05)',color:'var(--red)',borderRadius:3,cursor:'pointer'};
+      const delBtn={fontSize:9,padding:'1px 5px',border:'1px solid rgba(180,35,24,.3)',background:'rgba(180,35,24,.05)',color:'var(--red)',borderRadius:3,cursor:'pointer'};
       const winPath=p=>resRoot?resRoot+(p?'\\'+p.replace(/\//g,'\\'):''):'';
 
       const renderBase=(g,depth)=>{
@@ -1902,13 +1960,13 @@ return(<div>
       {loadMsg&&<span className="it">{loadMsg}</span>}
     </div>
     {dbg&&<div style={{marginTop:8,padding:10,background:'var(--bg3,#1a1a25)',border:'1px solid var(--bd)',borderRadius:8,fontFamily:'var(--mono)',fontSize:10,whiteSpace:'pre-wrap',maxHeight:200,overflowY:'auto',color:'var(--tx2)'}}>{dbg}</div>}
-    {cases.length>0&&<div style={{marginTop:6,fontSize:11,color:'var(--teal)'}}>✓ {cases.length}개 케이스: {cases.map(c=>`"${c.name}" (${c.columns?.length}col)`).join(', ')}</div>}
+    {cases.length>0&&<div style={{marginTop:6,fontSize:11,color:'var(--ok)'}}>✓ {cases.length}개 케이스: {cases.map(c=>`"${c.name}" (${c.columns?.length}col)`).join(', ')}</div>}
   </div>
 
   {cases.length>0&&<>
   {/* 서브탭 */}
-  <div style={{display:'flex',gap:3,marginBottom:10,background:'var(--bg3)',padding:3,borderRadius:'var(--r)'}}>{[['chart','개별선도'],['psych','습공기 선도'],['ph','P-h 선도'],['env','압력 Envelope'],['perf','성능 비교']].map(([k,lb])=>
-    <button key={k} className={`tb ${sub===k?'on':''}`} onClick={()=>setSub(k)} style={sub!==k?{border:'1px solid var(--bd2)',background:'var(--bg)'}:{}}>{lb}</button>)}</div>
+  <div className="seg" style={{marginBottom:12}}>{[['chart','개별선도'],['psych','습공기 선도'],['ph','P-h 선도'],['env','압력 Envelope'],['perf','성능 비교']].map(([k,lb])=>
+    <button key={k} className={`tb ${sub===k?'on':''}`} onClick={()=>setSub(k)}>{lb}</button>)}</div>
 
   {/* 공통 컨트롤 — 케이스 */}
   <div style={{marginBottom:6,padding:'8px 12px',background:'var(--bg2)',border:'1px solid var(--bd)',borderRadius:8}}>
@@ -1923,7 +1981,7 @@ return(<div>
         +(phase!=='wash'&&endVals.length?` · SubProcess ${endVals.join('/')} 부터는 건조 끝이라 안 보임`:'')}</span>
     </div>
     <div style={{maxHeight:160,overflowY:'auto'}}>
-    {cases.map((c,i)=>{const col=caseColors[c.name]||VW_COLORS[i%VW_COLORS.length];
+    {cases.map((c,i)=>{const col=caseColors[c.name]||vwColor(i);
       const moveCase=(from,to)=>{if(to<0||to>=cases.length)return;setCases(prev=>{const a=[...prev];[a[from],a[to]]=[a[to],a[from]];return a})};
       return(<div key={c.name} style={{display:'flex',alignItems:'center',gap:4,padding:'3px 6px',borderBottom:'1px solid var(--bd)'}}>
         <div style={{display:'flex',flexDirection:'column',gap:0}}>
@@ -2211,7 +2269,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
         return[ox,oy];
       };
 
-      const fontMap={sans:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
+      const fontMap={sans:'"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
       const fontFamily=fontMap[tab.fontFamily||'sans'];
       const titleSize=tab.titleFontSize||11;
       const tickSize=tab.tickFontSize||10;
@@ -2224,7 +2282,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
       // HTML 태그 기반 fallback (weight 미지원 버전 대응)
       const wrapB=(s)=>tBold?`<b>${s}</b>`:s;
       const yTitleClean=k=>VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만)
-      const lo={grid:{rows:actR,columns:actC,pattern:'independent',xgap:xGap,ygap:yGap},height:totalH,width:finalW,margin:{t:30,b:50,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',font:{family:fontFamily,color:'#3a3a4e',size:tickSize},showlegend:true,legend:{orientation:'h',y:1+12/Math.max(100,totalH-80),yanchor:'bottom',x:.5,xanchor:'center',font:legendFont},hovermode:'x unified',dragmode:dragMode==='pan'?'pan':'zoom',shapes};
+      const lo={grid:{rows:actR,columns:actC,pattern:'independent',xgap:xGap,ygap:yGap},height:totalH,width:finalW,margin:{t:30,b:50,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',font:{family:fontFamily,color:'#353D49',size:tickSize},showlegend:true,legend:{orientation:'h',y:1+12/Math.max(100,totalH-80),yanchor:'bottom',x:.5,xanchor:'center',font:legendFont},hovermode:'x unified',dragmode:dragMode==='pan'?'pan':'zoom',shapes};
       const yRangeFor=k=>{
         const yr=tab.yranges?.[k];
         const hasMin=yr?.[0]!=null&&yr[0]!==''&&!isNaN(+yr[0]);
@@ -2246,7 +2304,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
           let yArr=cs.data[k];if(!yArr?.length)return;
           if(smOn&&yArr.length>3)try{yArr=vSmooth(yArr,smM,smW)}catch(e){}
           [xArr,yArr]=thin(xArr,yArr,3000);
-          tr.push({x:xArr,y:yArr,type:trType,mode:'lines',name:cs.label||cs.name,legendgroup:cs.name,showlegend:pi===0,line:{color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),width:lw},xaxis:xk,yaxis:yk,hovertemplate:'%{y:.2f}<extra>'+(cs.label||cs.name)+'</extra>'});
+          tr.push({x:xArr,y:yArr,type:trType,mode:'lines',name:cs.label||cs.name,legendgroup:cs.name,showlegend:pi===0,line:{color:(caseColors?.[cs.name]||vwColor(ci)),width:lw},xaxis:xk,yaxis:yk,hovertemplate:'%{y:.2f}<extra>'+(cs.label||cs.name)+'</extra>'});
         });
       });
       if(tr.length){
@@ -2432,9 +2490,9 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
         {/* 2행: Y축 min/max (들여쓰기) */}
         <div style={{display:'flex',gap:3,alignItems:'center',marginTop:3,paddingLeft:22}}>
           <span style={{fontSize:8,color:'var(--tx3)',minWidth:18}}>Y</span>
-          <input type="text" inputMode="decimal" value={yr?.[0]??''} onChange={e=>setYRange(k,0,e.target.value)} placeholder="min" title="Y축 최소 (음수·소수 가능)" style={{width:50,fontSize:9,padding:'2px 3px',background:hasR?'rgba(59,130,246,.08)':'var(--bg)',border:'1px solid '+(hasR?'rgba(59,130,246,.3)':'var(--bd2)'),borderRadius:3,color:'var(--tx)',fontFamily:'var(--mono)',textAlign:'center'}}/>
+          <input type="text" inputMode="decimal" value={yr?.[0]??''} onChange={e=>setYRange(k,0,e.target.value)} placeholder="min" title="Y축 최소 (음수·소수 가능)" style={{width:50,fontSize:9,padding:'2px 3px',background:hasR?'rgba(47,111,235,.08)':'var(--bg)',border:'1px solid '+(hasR?'rgba(47,111,235,.3)':'var(--bd2)'),borderRadius:3,color:'var(--tx)',fontFamily:'var(--mono)',textAlign:'center'}}/>
           <span style={{fontSize:9,color:'var(--tx3)'}}>~</span>
-          <input type="text" inputMode="decimal" value={yr?.[1]??''} onChange={e=>setYRange(k,1,e.target.value)} placeholder="max" title="Y축 최대 (음수·소수 가능)" style={{width:50,fontSize:9,padding:'2px 3px',background:hasR?'rgba(59,130,246,.08)':'var(--bg)',border:'1px solid '+(hasR?'rgba(59,130,246,.3)':'var(--bd2)'),borderRadius:3,color:'var(--tx)',fontFamily:'var(--mono)',textAlign:'center'}}/>
+          <input type="text" inputMode="decimal" value={yr?.[1]??''} onChange={e=>setYRange(k,1,e.target.value)} placeholder="max" title="Y축 최대 (음수·소수 가능)" style={{width:50,fontSize:9,padding:'2px 3px',background:hasR?'rgba(47,111,235,.08)':'var(--bg)',border:'1px solid '+(hasR?'rgba(47,111,235,.3)':'var(--bd2)'),borderRadius:3,color:'var(--tx)',fontFamily:'var(--mono)',textAlign:'center'}}/>
           {hasR&&<button onClick={()=>clearYRange(k)} title="Y축 자동" style={{fontSize:9,border:0,background:0,color:'var(--blue)',cursor:'pointer',padding:'0 3px'}}>↺</button>}
         </div>
       </div>)})}
@@ -2451,7 +2509,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
 
   {/* ═══════════════════ 우측 메인 영역 ═══════════════════ */}
   <div style={{minWidth:0,paddingLeft:4}}>
-    {err&&<div style={{padding:10,margin:'0 0 6px',background:'rgba(239,68,68,.1)',border:'1px solid rgba(239,68,68,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{err}</div>}
+    {err&&<div style={{padding:10,margin:'0 0 6px',background:'rgba(180,35,24,.1)',border:'1px solid rgba(180,35,24,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{err}</div>}
     {tab.plots.length>0?<div ref={containerRef} className="cd" style={{overflowX:'auto',padding:4}}><div ref={ref}/></div>
     :<div className="cd"><div className="it" style={{padding:20,textAlign:'center'}}>좌측에서 변수를 추가하세요.</div></div>}
 
@@ -2529,7 +2587,7 @@ function VwPsych({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setC
       pts.forEach(p=>{allT.push(p[0]);allW.push(p[1])});
       if(pts.length){
         const xs=[...pts.map(p=>p[0]),pts[0][0]],ys=[...pts.map(p=>p[1]),pts[0][1]],tx=[...pts.map(p=>p[2]),''];
-        tr.push({x:xs,y:ys,mode:'lines+markers+text',text:tx,textposition:'top center',textfont:{size:12,color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),family:'var(--font)'},marker:{size:12,line:{width:1,color:'#fff'}},line:{color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),width:Math.max(lw,2.5)},name:cs.label||cs.name,hovertemplate:'T=%{x:.1f}°C<br>W=%{y:.4f}<extra></extra>'})}
+        tr.push({x:xs,y:ys,mode:'lines+markers+text',text:tx,textposition:'top center',textfont:{size:12,color:(caseColors?.[cs.name]||vwColor(ci)),family:'var(--font)'},marker:{size:12,line:{width:1,color:'#fff'}},line:{color:(caseColors?.[cs.name]||vwColor(ci)),width:Math.max(lw,2.5)},name:cs.label||cs.name,hovertemplate:'T=%{x:.1f}°C<br>W=%{y:.4f}<extra></extra>'})}
     });
     // 데이터 기반 축 범위
     let xRange=[-5,70],yRange=[0,.032];
@@ -2542,7 +2600,7 @@ function VwPsych({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setC
       if(autoFit){xRange=calcX;yRange=calcY}
       else if(fixedRange){xRange=fixedRange.x;yRange=fixedRange.y}
     }
-    const fontMap={sans:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
+    const fontMap={sans:'"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
     const ff=fontMap[fontFamily]||fontMap.sans;
     const tFont={size:titleFontSize,family:ff,...(titleBold?{weight:700}:{})};
     const tkFont={size:tickFontSize,family:ff};
@@ -2550,11 +2608,11 @@ function VwPsych({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setC
     const wB=s=>titleBold?'<b>'+s+'</b>':s;
     try{Plotly.react(ref.current,tr,{
       title:{text:'<b>습공기 선도</b>'+(dataStatus.anyPt?' (t='+curT.toFixed(1)+' min)':''),font:{size:14,family:ff},y:.98,yanchor:'top'},
-      xaxis:{title:{text:wB('건구온도 [°C]'),font:tFont},range:xRange,gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
-      yaxis:{title:{text:wB('절대습도 [kg/kg]'),font:tFont},range:yRange,gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
+      xaxis:{title:{text:wB('건구온도 [°C]'),font:tFont},range:xRange,gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
+      yaxis:{title:{text:wB('절대습도 [kg/kg]'),font:tFont},range:yRange,gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
       height:chartH,width:fW,margin:{t:60,b:60,l:80,r:30},
       paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',
-      font:{family:ff,color:'#3a3a4e',size:tickFontSize},
+      font:{family:ff,color:'#353D49',size:tickFontSize},
       legend:{orientation:'h',y:-.15,x:.5,xanchor:'center',font:lgFont,bgcolor:'rgba(255,255,255,0.8)'},
       hovermode:'closest',dragmode:dragMode==='pan'?'pan':'zoom'
     },{responsive:!fW,displaylogo:false,scrollZoom:true})}catch(e){console.error('VwPsych:',e)}
@@ -2566,7 +2624,7 @@ function VwPsych({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setC
     const tEO=d.T_Air_Eva_Out?.[i]??d.T_Eva_Out?.[i];
     if(tEO!=null&&d.AH_Cond_In?.[i]!=null){const T=tEO,W=d.AH_Cond_In[i];pts.push({lb:'②증발기출구',T,W,h:hMoist(T,W),rh:rhFromAH(W,T),dp:dewPt(W),v:specVol(T,W)})}
     if(d.T_Air_Cond_Out?.[i]!=null&&d.AH_Cond_Out?.[i]!=null){const T=d.T_Air_Cond_Out[i],W=d.AH_Cond_Out[i];pts.push({lb:'③응축기출구',T,W,h:hMoist(T,W),rh:rhFromAH(W,T),dp:dewPt(W),v:specVol(T,W)})}
-    return pts.length?{name:cs.label||cs.name,color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),pts}:null;
+    return pts.length?{name:cs.label||cs.name,color:(caseColors?.[cs.name]||vwColor(ci)),pts}:null;
   }).filter(Boolean),[cases,caseVis,timeIdx]);
 
   // 디버그: 첫 케이스의 실제 값
@@ -2682,6 +2740,12 @@ const envInside=(P,x,y)=>{const tol=1e-9*(1+Math.abs(x)+Math.abs(y));let ins=fal
     if(envSegDist(x,y,xi,yi,xj,yj)<=tol)return true;
     if(((yi>y)!==(yj>y))&&(x<(xj-xi)*(y-yi)/(yj-yi)+xi))ins=!ins}
   return ins};
+// 다각형을 세로선 x=x0 로 자른 y 범위 [최소, 최대] — 그 저압에서 허용되는 고압 (안 만나면 null). 가로선은 swap
+const envSlice=(P,v,swap)=>{let lo=Infinity,hi=-Infinity;const g=q=>swap?[q[1],q[0]]:q;
+  for(let i=0;i<P.length;i++){const[xa,ya]=g(P[i]),[xb,yb]=g(P[(i+1)%P.length]);
+    if(xa===xb){if(Math.abs(v-xa)<1e-12){lo=Math.min(lo,ya,yb);hi=Math.max(hi,ya,yb)}continue}
+    if((v-xa)*(v-xb)<=0){const y=ya+(yb-ya)*(v-xa)/(xb-xa);lo=Math.min(lo,y);hi=Math.max(hi,y)}}
+  return lo<=hi?[lo,hi]:null};
 const fmtDur=s=>{if(s==null||!isFinite(s))return'-';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),r=s%60;
   return h?`${h}시간 ${m}분`:m?`${m}분 ${r}초`:`${r}초`};
 // 클립보드 복사 (http 로 접속하면 navigator.clipboard 가 없어서 예전 방식으로)
@@ -2725,9 +2789,12 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
   const[ycol,setYcol]=useState(()=>{try{return localStorage.getItem('vw_env_y')||'P_Comp_Out'}catch{return'P_Comp_Out'}});
   useEffect(()=>{try{localStorage.setItem('vw_env_x',xcol);localStorage.setItem('vw_env_y',ycol)}catch{}},[xcol,ycol]);
   const[onlyRun,setOnlyRun]=useState(true);const[minSec,setMinSec]=useState(0);const[timeColor,setTimeColor]=useState(false);
+  // 보기: Envelope(저압–고압) · 고압/저압 시간 그래프(따로) · 허용 범위 선
+  const[view,setView]=useState(()=>{try{return{xy:true,ts:true,lim:true,...JSON.parse(localStorage.getItem('vw_env_view')||'{}')}}catch{return{xy:true,ts:true,lim:true}}});
+  useEffect(()=>{try{localStorage.setItem('vw_env_view',JSON.stringify(view))}catch{}},[view]);
   // 케이스별 판정: st -1 압축기 정지(판정 안 함) · 0 값 없음 · 1 안 · 2 밖
   const an=useMemo(()=>cases.map((c,ci)=>{
-    const D=c?.data||{},name=c.label||c.name,color=caseColors?.[c.name]||VW_COLORS[ci%VW_COLORS.length];
+    const D=c?.data||{},name=c.label||c.name,color=caseColors?.[c.name]||vwColor(ci);
     const X=D[xcol],Y=D[ycol];
     if(!Array.isArray(X)||!Array.isArray(Y))return{key:c.name,name,color,ok:false,why:`${!Array.isArray(X)?xcol:ycol} 열이 없음`};
     const n=Math.min(X.length,Y.length);
@@ -2771,7 +2838,7 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
     if(!X.length)return null;const r=(A)=>{let lo=Math.min(...A),hi=Math.max(...A);const pd=Math.max((hi-lo)*.08,Math.abs(hi)*.02,.1);return[lo-pd,hi+pd]};
     return{x:r(X),y:r(Y)}},[poly,an,caseVis]);
   const ref=useRef(null);
-  useEffect(()=>{if(!active||!ref.current)return;
+  useEffect(()=>{if(!active||!view.xy||!ref.current)return;
     const tr=[];
     if(poly.length>=3){
       // 케이스 색(파랑·초록·빨강…)과 겹치지 않게 회색
@@ -2788,17 +2855,17 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
         ...(timeColor?{marker:{size:4,color:t,colorscale:'Viridis',cmin:0,cmax:tMax||1,showscale:vi===0,colorbar:{title:{text:'시간 [분]'},thickness:12,len:.6}}}:{}),
         hovertemplate:`<b>${a.name}</b><br>%{customdata:.2f} min<br>저압 %{x:.3f}<br>고압 %{y:.3f} ${unitLb}<extra></extra>`});
       const ox=[],oy=[],ot=[];for(let i=0;i<=k;i++)if(a.keep[i]){ox.push(a.xs[i]);oy.push(a.ys[i]);ot.push(a.T[i])}
-      if(ox.length)tr.push({x:ox,y:oy,customdata:ot,mode:'markers',name:a.name+' · 밖',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:6,color:'#dc2626'},
+      if(ox.length)tr.push({x:ox,y:oy,customdata:ot,mode:'markers',name:a.name+' · 밖',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},
         hovertemplate:`<b>${a.name} · Envelope 밖</b><br>%{customdata:.2f} min<br>저압 %{x:.3f}<br>고압 %{y:.3f}<extra></extra>`});
       let i0=-1;for(let i=0;i<=k;i++)if(a.st[i]===1||a.st[i]===2){i0=i;break}
       let ik=-1;for(let i=k;i>=0;i--)if(a.st[i]===1||a.st[i]===2){ik=i;break}
       if(i0>=0)tr.push({x:[a.xs[i0]],y:[a.ys[i0]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{symbol:'circle-open',size:11,color:a.color,line:{width:2}},
         hovertemplate:`<b>${a.name}</b> 시작 ${a.T[i0].toFixed(2)} min<extra></extra>`});
-      if(ik>=0)tr.push({x:[a.xs[ik]],y:[a.ys[ik]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{size:13,color:a.st[ik]===2?'#dc2626':a.color,line:{width:2,color:'#fff'}},
+      if(ik>=0)tr.push({x:[a.xs[ik]],y:[a.ys[ik]],mode:'markers',showlegend:false,legendgroup:a.key,marker:{size:13,color:a.color,line:{width:a.st[ik]===2?3:2,color:a.st[ik]===2?'#151A21':'#fff'}},
         hovertemplate:`<b>${a.name}</b> ${a.T[ik].toFixed(2)} min<br>저압 %{x:.3f}<br>고압 %{y:.3f}${a.st[ik]===2?'<br><b>Envelope 밖</b>':''}<extra></extra>`});
     });
     const fW=chartW>0?chartW:undefined;
-    const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false});
+    const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false});
     try{Plotly.react(ref.current,tr,{
       title:{text:'<b>압축기 압력 Envelope</b>'+(env.name?' — '+env.name:'')+(tCur!=null?` (t = ${tc.toFixed(1)} min)`:''),font:{size:14},y:.98,yanchor:'top'},
       xaxis:{...ax(`저압 · ${xcol} [${unitLb}]`),...(bounds?{range:bounds.x}:{})},
@@ -2807,7 +2874,41 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
       legend:{orientation:'h',y:-.15,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},hovermode:'closest',
       dragmode:dragMode==='pan'?'pan':'zoom',uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
     },{responsive:!fW,displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv:',er)}
-  },[active,an,caseVis,poly,tc,tCur,timeColor,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,tMax,bounds,env.name,env.unit]);
+  },[active,view.xy,an,caseVis,poly,tc,tCur,timeColor,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,tMax,bounds,env.name,env.unit]);
+  // 고압 · 저압 시간 그래프 (따로, 시간축 공유) — 허용 범위 선 = 그 시각의 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소
+  const ref2=useRef(null);
+  useEffect(()=>{if(!active||!view.ts||!ref2.current)return;
+    const tr=[],hasPoly=poly.length>=3;let limLeg=false;
+    vis.forEach(a=>{
+      const T=[],H=[],L=[],hLo=[],hHi=[],lLo=[],lHi=[],oT=[],oH=[],oL=[];
+      for(let i=0;i<a.n;i++){const ok=a.st[i]===1||a.st[i]===2;T.push(a.T[i]);H.push(ok?a.ys[i]:null);L.push(ok?a.xs[i]:null);
+        if(hasPoly&&view.lim&&ok){const sy=envSlice(poly,a.xs[i],false),sx=envSlice(poly,a.ys[i],true);
+          hLo.push(sy?sy[0]:null);hHi.push(sy?sy[1]:null);lLo.push(sx?sx[0]:null);lHi.push(sx?sx[1]:null)}
+        else{hLo.push(null);hHi.push(null);lLo.push(null);lHi.push(null)}
+        if(a.keep[i]){oT.push(a.T[i]);oH.push(a.ys[i]);oL.push(a.xs[i])}}
+      const base={x:T,mode:'lines',legendgroup:a.key};
+      tr.push({...base,y:H,name:a.name,line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 고압 %{y:.3f}<extra></extra>`});
+      tr.push({...base,y:L,name:a.name,showlegend:false,xaxis:'x',yaxis:'y2',line:{color:a.color,width:lw||2},hovertemplate:`${a.name} 저압 %{y:.3f}<extra></extra>`});
+      if(hasPoly&&view.lim){
+        const lim=(y,ax,lb,dash)=>tr.push({...base,y,yaxis:ax,name:'허용 범위 (Envelope)',showlegend:!limLeg&&(limLeg=true),legendgroup:'lim',
+          line:{color:a.color,width:1,dash},opacity:.75,connectgaps:false,hovertemplate:`${a.name} ${lb} %{y:.3f}<extra></extra>`});
+        lim(hHi,'y','허용 최대','dash');lim(hLo,'y','허용 최소','dot');lim(lHi,'y2','허용 최대','dash');lim(lLo,'y2','허용 최소','dot')}
+      if(oT.length){tr.push({x:oT,y:oH,mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`});
+        tr.push({x:oT,y:oL,yaxis:'y2',mode:'markers',legendgroup:a.key,showlegend:false,marker:{symbol:'x',size:7,color:'#151A21'},hovertemplate:`${a.name} Envelope 밖<extra></extra>`})}
+    });
+    const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false});
+    const cur=tCur!=null?[{type:'line',xref:'x',yref:'paper',x0:tc,x1:tc,y0:0,y1:1,line:{color:'#353D49',width:1.5,dash:'dot'}}]:[];
+    try{Plotly.react(ref2.current,tr,{
+      title:{text:'<b>고압 · 저압</b> — 시간에 따라 (점선 = 그때 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소)',font:{size:13},y:.985,yanchor:'top'},
+      grid:{rows:2,columns:1,pattern:'independent',roworder:'top to bottom'},
+      xaxis:{...ax('시간 [min]'),anchor:'y2'},yaxis:{...ax(`고압 · ${ycol} [${unitLb}]`),domain:[.55,1]},
+      yaxis2:{...ax(`저압 · ${xcol} [${unitLb}]`),domain:[0,.45],anchor:'x'},
+      shapes:cur,height:Math.max(420,Math.round(chartH*.8)),width:chartW>0?chartW:undefined,margin:{t:50,b:55,l:80,r:30},
+      paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',hovermode:'x unified',
+      legend:{orientation:'h',y:-.12,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},dragmode:dragMode==='pan'?'pan':'zoom',
+      uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
+    },{responsive:!(chartW>0),displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv ts:',er)}
+  },[active,view,an,caseVis,poly,tc,tCur,lw,chartH,chartW,dragMode,unitLb,xcol,ycol,env.unit]);
   // 이탈 표 (TSV 복사용)
   const edgeLb=(a,k)=>k<0?'-':`P${k+1}–P${(k+1)%poly.length+1}`;
   const backLb=x=>x.how==='back'?x.t1.toFixed(2):x.how==='stop'?`${x.t1.toFixed(2)} (압축기 정지)`:'돌아오지 않음 (데이터 끝)';
@@ -2855,7 +2956,7 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
           {slots.map(x=><div key={x.name} className="env-slot" style={{display:'flex',alignItems:'center',gap:3,padding:'3px 0',borderTop:'1px solid var(--bd)',fontSize:10}}>
             <span onClick={()=>setSlotName(x.name)} title="누르면 이름 칸에 넣음 (덮어쓰기)" style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'pointer',fontWeight:x.name===env.name?600:400}}>{x.name===env.name?'● ':''}{x.name}</span>
             <button onClick={()=>loadSlot(x.name)} style={{fontSize:9,padding:'1px 6px',background:'var(--teal)',border:'1px solid var(--teal)',color:'#fff',borderRadius:3,cursor:'pointer'}}>불러오기</button>
-            <button onClick={()=>delSlot(x.name)} style={{fontSize:9,padding:'1px 4px',border:'1px solid rgba(239,68,68,.3)',background:0,color:'var(--red)',borderRadius:3,cursor:'pointer'}}>×</button></div>)}
+            <button onClick={()=>delSlot(x.name)} style={{fontSize:9,padding:'1px 4px',border:'1px solid rgba(180,35,24,.3)',background:0,color:'var(--red)',borderRadius:3,cursor:'pointer'}}>×</button></div>)}
         </div>
       </div>
       <div style={box}>
@@ -2888,7 +2989,14 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
       </div>
     </div>
     <div>
-      <div ref={ref} style={{width:'100%'}}/>
+      <div className="env-views" style={{display:'flex',alignItems:'center',gap:14,flexWrap:'wrap',marginBottom:6,fontSize:12}}>
+        <span style={{fontWeight:600,color:'var(--tx2)'}}>그래프</span>
+        {[['xy','Envelope (저압–고압 자취)'],['ts','고압 · 저압 시간 그래프 (따로)'],['lim','허용 범위 선']].map(([k,lb])=>
+          <label key={k} style={{display:'flex',alignItems:'center',gap:5,cursor:'pointer',color:k==='lim'&&!view.ts?'var(--tx3)':'var(--tx)'}}>
+            <input type="checkbox" checked={!!view[k]} disabled={k==='lim'&&!view.ts} onChange={e=>setView(v=>{const n={...v,[k]:e.target.checked};if(!n.xy&&!n.ts)n[k==='xy'?'ts':'xy']=true;return n})} style={{accentColor:'var(--teal)'}}/>{lb}</label>)}
+      </div>
+      <div ref={ref} style={{width:'100%',display:view.xy?'block':'none'}}/>
+      <div ref={ref2} className="env-ts" style={{width:'100%',display:view.ts?'block':'none',marginTop:view.xy?8:0}}/>
       {poly.length<3&&<div style={{fontSize:11,color:'#b45309',margin:'6px 0'}}>왼쪽에 Envelope 점(저압, 고압)을 3개 이상 넣으면 영역이 그려지고 벗어난 구간을 찾습니다.</div>}
       <div className="env-report" style={{marginTop:8,display:'flex',flexDirection:'column',gap:8}}>
         {vis.length>0&&poly.length>=3&&<div style={{display:'flex',alignItems:'center',gap:6}}>
@@ -2902,7 +3010,7 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
             <b>{a.name}</b>
             {!a.ok?<span style={{color:'#b45309'}}>— {a.why}</span>
               :!a.hasPoly?<span style={{color:'var(--tx3)'}}>— Envelope 점이 3개 이상 필요</span>
-              :<span className="env-sum" style={{color:a.exs.length?'#dc2626':'#15803d'}}>{a.exs.length?`이탈 ${a.exs.length}회 · 밖에 있던 시간 ${fmtDur(a.out)} (판정 ${fmtDur(a.judged)} 중 ${a.judged?(a.out/a.judged*100).toFixed(1):0}%) · 최장 ${fmtDur(a.longest)}`:'✓ 판정한 동안 모두 Envelope 안'}
+              :<span className="env-sum" style={{color:a.exs.length?'#B42318':'#15803d'}}>{a.exs.length?`이탈 ${a.exs.length}회 · 밖에 있던 시간 ${fmtDur(a.out)} (판정 ${fmtDur(a.judged)} 중 ${a.judged?(a.out/a.judged*100).toFixed(1):0}%) · 최장 ${fmtDur(a.longest)}`:'✓ 판정한 동안 모두 Envelope 안'}
                 {a.skipped>0&&<span style={{color:'var(--tx3)'}}> · 짧은 이탈 {a.skipped}회 무시</span>}</span>}
             {a.ok&&onlyRun&&!a.runCol&&<span style={{fontSize:9,color:'var(--tx3)'}}>(압축기 운전 열이 없어 전체 판정)</span>}
           </div>
@@ -2913,7 +3021,7 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,chartW,dragMode,cfg
               <td style={{padding:'2px 6px',textAlign:'left'}}>{i+1}</td>
               <td style={{padding:'2px 6px',textAlign:'left',color:x.start?'#b45309':'var(--tx2)'}}>{x.start?'기동 직후':'운전 중'}</td>
               <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)'}}>{x.t0.toFixed(2)} min</td>
-              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)',color:x.how==='back'?'inherit':'#dc2626'}}>{x.how==='back'?x.t1.toFixed(2)+' min':backLb(x)}</td>
+              <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)',color:x.how==='back'?'inherit':'#B42318'}}>{x.how==='back'?x.t1.toFixed(2)+' min':backLb(x)}</td>
               <td className="env-dur" style={{padding:'2px 6px',textAlign:'left',fontWeight:600}}>{fmtDur(x.sec)}{x.how==='back'?'':' 이상'}</td>
               <td style={{padding:'2px 6px',textAlign:'left'}}>{edgeLb(a,x.edge)}</td>
               <td style={{padding:'2px 6px',textAlign:'left',fontFamily:'var(--mono)'}}>{x.maxD.toFixed(3)}</td>
@@ -2951,9 +3059,9 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
     const fW=chartW>0?chartW:undefined;
     const s=satData.sat,c=satData.critical;
     const tr=[
-      {x:s.hl,y:s.P,mode:'lines',line:{color:'#2563eb',width:2},name:'포화액선',showlegend:false,hoverinfo:'skip'},
-      {x:s.hv,y:s.P,mode:'lines',line:{color:'#dc2626',width:2},name:'포화증기선',showlegend:false,hoverinfo:'skip'},
-      {x:[c.h],y:[c.P],mode:'markers',marker:{size:12,color:'#1a1a2e',symbol:'diamond',line:{width:2,color:'#fff'}},name:'임계점',showlegend:false,hovertemplate:'<b>임계점</b><br>'+c.P.toFixed(1)+' bar, '+c.T.toFixed(1)+'°C<extra></extra>'}
+      {x:s.hl,y:s.P,mode:'lines',line:{color:'#2F6FEB',width:2},name:'포화액선',showlegend:false,hoverinfo:'skip'},
+      {x:s.hv,y:s.P,mode:'lines',line:{color:'#B42318',width:2},name:'포화증기선',showlegend:false,hoverinfo:'skip'},
+      {x:[c.h],y:[c.P],mode:'markers',marker:{size:12,color:'#151A21',symbol:'diamond',line:{width:2,color:'#fff'}},name:'임계점',showlegend:false,hovertemplate:'<b>임계점</b><br>'+c.P.toFixed(1)+' bar, '+c.T.toFixed(1)+'°C<extra></extra>'}
     ];
     let hasOverlay=false;
     const cycleH=[],cycleP=[];
@@ -2967,7 +3075,7 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
       if(d.h_Eva_In_ref?.[i]!=null)pts.push({h:d.h_Eva_In_ref[i],P:d.P_Comp_In[i]+BA,lb:'④'});
       pts.forEach(p=>{cycleH.push(p.h);cycleP.push(p.P)});
       if(pts.length>1){pts.push(pts[0]);hasOverlay=true;
-        tr.push({x:pts.map(p=>p.h),y:pts.map(p=>p.P),mode:'lines+markers+text',text:pts.map(p=>p.lb),textposition:'top center',textfont:{size:12,color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),family:'var(--font)'},marker:{size:12,line:{width:1,color:'#fff'}},line:{color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),width:Math.max(lw,2.5)},name:cs.label||cs.name,hovertemplate:'h=%{x:.1f} kJ/kg<br>P=%{y:.2f} bar<extra></extra>'})}
+        tr.push({x:pts.map(p=>p.h),y:pts.map(p=>p.P),mode:'lines+markers+text',text:pts.map(p=>p.lb),textposition:'top center',textfont:{size:12,color:(caseColors?.[cs.name]||vwColor(ci)),family:'var(--font)'},marker:{size:12,line:{width:1,color:'#fff'}},line:{color:(caseColors?.[cs.name]||vwColor(ci)),width:Math.max(lw,2.5)},name:cs.label||cs.name,hovertemplate:'h=%{x:.1f} kJ/kg<br>P=%{y:.2f} bar<extra></extra>'})}
     });
     // 축 범위
     let hRange,pRange;
@@ -2984,7 +3092,7 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
       hRange=[Math.min(...s.hl)*.8,Math.max(...s.hv)*1.05];
       pRange=[Math.log10(.5),Math.log10(c.P*1.15)];
     }
-    const fontMap={sans:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
+    const fontMap={sans:'"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
     const ff=fontMap[fontFamily]||fontMap.sans;
     const tFont={size:titleFontSize,family:ff,...(titleBold?{weight:700}:{})};
     const tkFont={size:tickFontSize,family:ff};
@@ -2992,11 +3100,11 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
     const wB=s=>titleBold?'<b>'+s+'</b>':s;
     try{Plotly.react(ref.current,tr,{
       title:{text:'<b>P-h 선도</b> — '+satData.coolprop_name+(hasOverlay?' (t='+curT.toFixed(1)+' min)':''),font:{size:14,family:ff},y:.98,yanchor:'top'},
-      xaxis:{title:{text:wB('엔탈피 [kJ/kg]'),font:tFont},range:hRange,gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
-      yaxis:{title:{text:wB('압력 [bar abs]'),font:tFont},type:'log',range:pRange,gridcolor:'rgba(0,0,0,0.08)',linecolor:'rgba(0,0,0,0.2)',linewidth:1,mirror:true,zeroline:false,dtick:.30103,tickfont:tkFont},
+      xaxis:{title:{text:wB('엔탈피 [kJ/kg]'),font:tFont},range:hRange,gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false,tickfont:tkFont},
+      yaxis:{title:{text:wB('압력 [bar abs]'),font:tFont},type:'log',range:pRange,gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false,dtick:.30103,tickfont:tkFont},
       height:chartH,width:fW,margin:{t:60,b:60,l:80,r:30},
       paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',
-      font:{family:ff,color:'#3a3a4e',size:tickFontSize},
+      font:{family:ff,color:'#353D49',size:tickFontSize},
       legend:{orientation:'h',y:-.15,x:.5,xanchor:'center',font:lgFont,bgcolor:'rgba(255,255,255,0.8)'},
       hovermode:'closest',dragmode:dragMode==='pan'?'pan':'zoom'
     },{responsive:!fW,displaylogo:false,scrollZoom:true})}catch(e){console.error('VwPh:',e)}
@@ -3008,7 +3116,7 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
     if(d.h_Comp_Out_ref?.[i]!=null)pts.push({lb:'②압축기출구',P:(d.P_Comp_Out?.[i]||0)+BA,h:d.h_Comp_Out_ref[i],T:d.T_Comp_Out?.[i]});
     if(d.h_Cond_Out_ref?.[i]!=null)pts.push({lb:'③응축기출구',P:(d.P_Comp_Out?.[i]||0)+BA,h:d.h_Cond_Out_ref[i],T:d.T_Cond_Out?.[i]});
     if(d.h_Eva_In_ref?.[i]!=null)pts.push({lb:'④팽창밸브출구',P:d.P_Comp_In[i]+BA,h:d.h_Eva_In_ref[i],T:d.T_Eva_Out?.[i]});
-    return pts.length?{name:cs.label||cs.name,color:(caseColors?.[cs.name]||VW_COLORS[ci%VW_COLORS.length]),pts}:null;
+    return pts.length?{name:cs.label||cs.name,color:(caseColors?.[cs.name]||vwColor(ci)),pts}:null;
   }).filter(Boolean),[cases,caseVis,timeIdx]);
 
   return(<div style={{display:'grid',gridTemplateColumns:'280px 1fr',gap:10,alignItems:'start'}}>
@@ -3129,8 +3237,7 @@ const PERF_PRESETS=[
 ];
 
 function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1,id,globalFont}){
-  const VW_COLORS=['#2563eb','#dc2626','#16a34a','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#84cc16'];
-  const BAR_COLORS=['#3b82f6','#ef4444','#22c55e','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6'];
+  const BAR_COLORS=VW_COLORS;
   const ref=useRef();
   const[vars,setVars]=useState(defaultVars);
   const[grouped,setGrouped]=useState(true);
@@ -3165,11 +3272,11 @@ function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1
     const dl={size:dataLabelSize,weight:dataLabelBold?'bold':'normal'};
     const mt=vals=>showDataLabels?vals.map(x=>x!=null?x.toFixed(2):''):[];
     if(grouped){bv.forEach((v,vi)=>{const vals=vc.map(c=>getSummary(c.data,v.key,v.agg));traces.push({x:cn,y:vals,name:getLabel(v.key),type:'bar',yaxis:v.axis==='y2'?'y2':'y',marker:{color:BAR_COLORS[vi%BAR_COLORS.length],line:{width:1,color:'rgba(0,0,0,.15)'}},text:mt(vals),textposition:'outside',textfont:dl})})}
-    else{const bl=bv.map(v=>getLabel(v.key));vc.forEach((c,ci)=>{const col=caseColors[c.name]||VW_COLORS[ci%VW_COLORS.length];const vals=bv.map(v=>getSummary(c.data,v.key,v.agg));traces.push({x:bl,y:vals,name:c.label||c.name,type:'bar',marker:{color:col,line:{width:1,color:'rgba(0,0,0,.15)'}},text:mt(vals),textposition:'outside',textfont:dl,legendgroup:c.name})})}
+    else{const bl=bv.map(v=>getLabel(v.key));vc.forEach((c,ci)=>{const col=caseColors[c.name]||vwColor(ci);const vals=bv.map(v=>getSummary(c.data,v.key,v.agg));traces.push({x:bl,y:vals,name:c.label||c.name,type:'bar',marker:{color:col,line:{width:1,color:'rgba(0,0,0,.15)'}},text:mt(vals),textposition:'outside',textfont:dl,legendgroup:c.name})})}
     lv.forEach((v,vi)=>{const vals=vc.map(c=>getSummary(c.data,v.key,v.agg));traces.push({x:cn,y:vals,name:getLabel(v.key),type:'scatter',mode:showDataLabels?'lines+markers+text':'lines+markers',yaxis:v.axis==='y2'?'y2':'y',line:{width:2.5,shape:'spline',color:BAR_COLORS[(bv.length+vi)%BAR_COLORS.length]},marker:{size:10,line:{width:2,color:'#fff'}},text:mt(vals),textposition:'top center',textfont:dl})});
     const fW=chartW>0?chartW:undefined;
     const gf=globalFont||{};
-    const fontMap={sans:'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
+    const fontMap={sans:'"Pretendard Variable",Pretendard,"Malgun Gothic",system-ui,sans-serif',mono:'ui-monospace,"SF Mono",Consolas,monospace',serif:'Georgia,"Times New Roman",serif'};
     const ff=fontMap[gf.fontFamily]||fontMap.sans;
     const tSize=gf.titleFontSize??axisFontSize;
     const tkSize=gf.tickFontSize??axisFontSize;
@@ -3177,11 +3284,11 @@ function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1
     const tBold=gf.titleBold??axisBold;
     const af={size:tSize,family:ff,...(tBold?{weight:700}:{})};
     const at=t=>({text:tBold?'<b>'+t+'</b>':t,font:af});
-    const g1=y1Grid?'rgba(0,0,0,0.08)':'rgba(0,0,0,0)';const g2=y2Grid?'rgba(0,0,0,0.08)':'rgba(0,0,0,0)';
+    const g1=y1Grid?'#ECEFF3':'rgba(0,0,0,0)';const g2=y2Grid?'#ECEFF3':'rgba(0,0,0,0)';
     const r1=y1Range[0]!==''&&y1Range[1]!==''?[+y1Range[0],+y1Range[1]]:undefined;
     const r2=y2Range[0]!==''&&y2Range[1]!==''?[+y2Range[0],+y2Range[1]]:undefined;
-    const lo={width:fW,height:chartH||400,margin:{l:70,r:70,t:30,b:60},barmode:'group',bargap:1-barWidth,bargroupgap:0.1,paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:ff,size:tkSize},xaxis:{title:xLabel?at(xLabel):undefined,tickfont:{size:tkSize,family:ff},linecolor:'rgba(0,0,0,0.2)',linewidth:1},yaxis:{title:at(y1Label||'Y축'),tickfont:{size:tkSize,family:ff},range:r1,gridcolor:g1,linecolor:'rgba(0,0,0,0.2)',linewidth:1,zeroline:false},legend:{orientation:'h',y:-.22,x:.5,xanchor:'center',font:{size:lgSize,family:ff},bgcolor:'rgba(255,255,255,.8)'}};
-    if(vars.some(v=>v.axis==='y2'))lo.yaxis2={title:at(y2Label||'우측 Y축'),tickfont:{size:tkSize,family:ff},range:r2,overlaying:'y',side:'right',gridcolor:g2,linecolor:'rgba(0,0,0,0.2)',linewidth:1,zeroline:false};
+    const lo={width:fW,height:chartH||400,margin:{l:70,r:70,t:30,b:60},barmode:'group',bargap:1-barWidth,bargroupgap:0.1,paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:ff,size:tkSize},xaxis:{title:xLabel?at(xLabel):undefined,tickfont:{size:tkSize,family:ff},linecolor:'#DEE2E8',linewidth:1},yaxis:{title:at(y1Label||'Y축'),tickfont:{size:tkSize,family:ff},range:r1,gridcolor:g1,linecolor:'#DEE2E8',linewidth:1,zeroline:false},legend:{orientation:'h',y:-.22,x:.5,xanchor:'center',font:{size:lgSize,family:ff},bgcolor:'rgba(255,255,255,.8)'}};
+    if(vars.some(v=>v.axis==='y2'))lo.yaxis2={title:at(y2Label||'우측 Y축'),tickfont:{size:tkSize,family:ff},range:r2,overlaying:'y',side:'right',gridcolor:g2,linecolor:'#DEE2E8',linewidth:1,zeroline:false};
     try{Plotly.react(ref.current,traces,lo,{responsive:!fW,displaylogo:false})}catch(e){console.error('PerfChart:',e)}
   },[cases,caseVis,caseColors,vars,grouped,chartH,chartW,xLabel,y1Label,y2Label,y1Range,y2Range,axisFontSize,axisBold,showDataLabels,dataLabelSize,dataLabelBold,y1Grid,y2Grid,barWidth,globalFont?.fontFamily,globalFont?.titleFontSize,globalFont?.tickFontSize,globalFont?.legendFontSize,globalFont?.titleBold]);
 
@@ -3502,7 +3609,7 @@ function PcCorrectionTable({cfg,setCfg}){
           const leftBorder=ci%2===0?'1px solid var(--bd2)':'1px solid var(--bd2)';
           const cellStyle={
             padding:'3px',margin:0,
-            background:isEdit?'var(--bg)':(inSel?'rgba(20,184,166,.15)':'transparent'),
+            background:isEdit?'var(--bg)':(inSel?'rgba(192,12,63,.15)':'transparent'),
             border:inSel?'2px solid var(--teal)':'1px solid var(--bd2)',
             borderLeft:inSel?'2px solid var(--teal)':leftBorder,
             borderRadius:2,
@@ -3574,7 +3681,7 @@ function RefrigerantField({cfg,onChange}){
         <input value={custom} onChange={e=>{setCustom(e.target.value);setVResult(null)}} placeholder="냉매명 입력 (예: R32, R410A)" style={{flex:1}} onKeyDown={e=>e.key==='Enter'&&applyCustom()}/>
         <button className="bt bs bp" onClick={applyCustom} disabled={checking}>{checking?'검증 중...':'적용'}</button>
       </div>}
-      {vResult&&vResult.valid&&<div style={{fontSize:11,color:'var(--green,#16a34a)',display:'flex',gap:8}}>
+      {vResult&&vResult.valid&&<div style={{fontSize:11,color:'var(--green,#1B7A4A)',display:'flex',gap:8}}>
         <span>✓ {vResult.input}{vResult.input!==vResult.coolprop_name?` → ${vResult.coolprop_name}`:''}</span>
         <span style={{color:'var(--tx2,#9a9890)'}}>Tc={vResult.Tc}°C, Pc={vResult.Pc}bar</span>
       </div>}
