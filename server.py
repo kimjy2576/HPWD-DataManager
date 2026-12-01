@@ -1218,6 +1218,29 @@ def delete_default_viewer_settings():
     return {"deleted": True}
 
 
+@app.get("/api/viewer-labels")
+def get_viewer_labels():
+    """그래프에 보이는 변수 이름을 사용자가 바꾼 것 {변수: 이름} — 서버에 하나 (다른 PC 에서도 같음)."""
+    import json
+    p = BASE_DIR / "config" / "viewer_labels.json"
+    try:
+        d = json.loads(p.read_text("utf-8")) if p.exists() else {}
+    except Exception:
+        d = {}
+    return {"labels": d.get("labels", {}) if isinstance(d, dict) else {}}
+
+
+@app.post("/api/viewer-labels")
+def save_viewer_labels(req: dict):
+    """변수 이름 전체 저장 (빈 이름 = 원래 이름으로)."""
+    import json
+    src = req.get("labels") if isinstance(req, dict) else None
+    labels = {str(k)[:200]: str(v).strip()[:120] for k, v in (src if isinstance(src, dict) else {}).items() if v is not None and str(v).strip()}
+    p = BASE_DIR / "config" / "viewer_labels.json"
+    p.write_text(json.dumps({"labels": labels, "timestamp": pd.Timestamp.now().isoformat()}, ensure_ascii=False, indent=1), "utf-8")
+    return {"saved": len(labels)}
+
+
 @app.get("/api/validate-refrigerant/{name}")
 def validate_ref(name: str, backend: str = "HEOS"):
     """냉매명이 CoolProp/REFPROP에서 유효한지 검증."""

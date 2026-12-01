@@ -1537,6 +1537,13 @@ const[yGap,setYGap]=useState(.35);
 // 시작 기본(★ 슬롯): 스타일은 지금 바로, 그래프(탭)는 데이터를 불러올 때 VwChart 가 씀
 // (예전에는 차트가 뜨기 전에 탭을 넣으려다 대부분 놓쳤음 — 데이터를 불러온 뒤에야 차트가 생기므로)
 const[vwDefault,setVwDefault]=useState(null);
+// 그래프 변수 이름 바꾼 것 {변수: 이름} — 서버에 하나 (개별선도 · 성능 비교에 같이). 빈 이름이나 원래 이름 = 되돌림
+const[vwLabels,setVwLabels]=useState({});
+useEffect(()=>{fetch(`${API}/api/viewer-labels`).then(r=>r.json()).then(d=>setVwLabels(d.labels||{})).catch(()=>{})},[]);
+const saveLabels=n=>{setVwLabels(n);fetch(`${API}/api/viewer-labels`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({labels:n})}).catch(()=>{})};
+const setVarLabel=(k,name)=>{const v=String(name??'').replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();const n={...vwLabels};
+  if(!v||v===(k===VW_TIME_LABEL?'Time [min]':VL[k]||k))delete n[k];else n[k]=v;
+  if(JSON.stringify(n)!==JSON.stringify(vwLabels))saveLabels(n)};
 useEffect(()=>{fetch(`${API}/api/default-viewer-settings`).then(r=>r.json()).then(d=>{
   if(!d||typeof d!=='object')return;
   if(d.lw!=null)setLw(d.lw);if(d.xGap!=null)setXGap(d.xGap);if(d.yGap!=null)setYGap(d.yGap);
@@ -2013,11 +2020,11 @@ return(<div>
   </div>
 
   <ErrorBound>
-  <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
+  <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} labels={vwLabels} setVarLabel={setVarLabel} clearLabels={()=>saveLabels({})} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
   <div style={{display:sub==='psych'?'block':'none'}}><VwPsych cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode}/></div>
   <div style={{display:sub==='ph'?'block':'none'}}><VwPh cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} cfg={cfg}/></div>
   <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} chartW={chartW} dragMode={dragMode} cfg={cfg}/></div>
-  <div style={{display:sub==='perf'?'block':'none'}}><VwPerf cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
+  <div style={{display:sub==='perf'?'block':'none'}}><VwPerf labels={vwLabels} cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
   </ErrorBound>
   </>}
 </div>)}
@@ -2094,9 +2101,11 @@ const VL={
   fTemp_calc:'F온도 계산 [°C]',Time_min:'시간 [min]',Time_sec:'시간 [sec]',
 };
 const yTitle=k=>VL[k]?`<b>${VL[k]}</b>`:`<b>${k}</b>`;
+const VW_NO_LABELS={};          // 바꾼 변수 이름이 없을 때 (고정 객체)
+const VW_TIME_LABEL='@time';   // 바꾼 이름 표에서 x 축(시간) 제목 자리 — Time_min 변수 이름과 따로
 
 // ═══ Viewer: 라인차트 ═══
-function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
+function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,clearLabels,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
   // 변수명 모드: 자동 / 표준(Calc) / 원본(Merge)
   const[vmode,setVmode]=useState(()=>{try{return localStorage.getItem('vwc_mode')||'auto'}catch{return'auto'}});
   useEffect(()=>{try{localStorage.setItem('vwc_mode',vmode)}catch{}},[vmode]);
@@ -2132,10 +2141,11 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
       for(let i=0;i<A.length;i++){const a=A[i],b=B[i];if(a==null||b==null?a!=b:Math.abs(a-b)>1e-6)return false}
       return true});
     return[...s].filter(k=>!(k==='T_Comp_Body'&&s.has('Heatpump_CompTemp'))&&!(copyOf(k)&&s.has(copyOf(k))&&sameIn(k,copyOf(k))))
-      .sort((a,b)=>(VL[a]||a).localeCompare(VL[b]||b,'ko'));
-  },[cases,mode]);
-  // 표시 이름 — 원본 모드에선 원본명을 앞에 두고 아는 의미를 덧붙임
+      .sort((a,b)=>(labels[a]||VL[a]||a).localeCompare(labels[b]||VL[b]||b,'ko'));
+  },[cases,mode,labels]);
+  // 표시 이름 — 바꾼 이름이 먼저. 원본 모드에선 원본명을 앞에 두고 아는 의미를 덧붙임
   const lab=k=>{
+    if(labels[k])return mode==='merge'&&labels[k]!==k?`${k} · ${labels[k]}`:labels[k];
     // 원본 모드: AMS 원래 이름(Heatpump_CompTemp 등)은 이름을 앞에 두고 뜻을 덧붙임
     if(mode==='merge'&&VW_ALIAS_OF[k]){const h=VL[k]||VL[VW_ALIAS_OF[k]];return h?`${k} · ${h}`:k}
     if(mode!=='merge'||VL[k])return VL[k]||k;
@@ -2216,6 +2226,10 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
   const[err,setErr]=useState('');
   const ref=useRef(null);
   const lastFontRef=useRef('');  // 폰트 변경 감지 (purge 트리거)
+  const plotsRef=useRef([]),relayoutRef=useRef(null),setLabRef=useRef(null);setLabRef.current=setVarLabel;
+  const[nameEdit,setNameEdit]=useState(null);   // 왼쪽 목록에서 이름 고치는 중 {k, v}
+  const[titleTick,setTitleTick]=useState(0);     // 그래프에서 축 이름을 고친 뒤 다시 그리기
+  const nLab=Object.keys(labels||{}).length;
 
   // 구간
   const[zones,setZones]=useState([]);const[zs,setZs]=useState('');const[ze,setZe]=useState('');
@@ -2281,7 +2295,8 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
       const legendFont={size:legendSize,family:fontFamily};
       // HTML 태그 기반 fallback (weight 미지원 버전 대응)
       const wrapB=(s)=>tBold?`<b>${s}</b>`:s;
-      const yTitleClean=k=>VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만)
+      const yTitleClean=k=>labels[k]||VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만) — 바꾼 이름이 먼저
+      const xTitle=(labels[VW_TIME_LABEL]||'Time [min]')+(phase==='dry'?' — 건조 시작 = 0':'');
       const lo={grid:{rows:actR,columns:actC,pattern:'independent',xgap:xGap,ygap:yGap},height:totalH,width:finalW,margin:{t:30,b:50,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',font:{family:fontFamily,color:'#353D49',size:tickSize},showlegend:true,legend:{orientation:'h',y:1+12/Math.max(100,totalH-80),yanchor:'bottom',x:.5,xanchor:'center',font:legendFont},hovermode:'x unified',dragmode:dragMode==='pan'?'pan':'zoom',shapes};
       const yRangeFor=k=>{
         const yr=tab.yranges?.[k];
@@ -2293,8 +2308,8 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
       };
       nPlots.forEach((k,pi)=>{
         const xk='x'+(pi+1>1?pi+1:''),yk='y'+(pi+1>1?pi+1:'');
-        lo['xaxis'+(pi+1)]={title:Math.floor(pi/actC)+1===actR?{text:wrapB(phase==='dry'?'Time [min] — 건조 시작 = 0':'Time [min]'),font:titleFont}:undefined,gridcolor:'rgba(0,0,0,0.06)',tickfont:tickFont,zeroline:false,linecolor:'rgba(0,0,0,0.15)',linewidth:1,mirror:true,autorange:true};
-        lo['yaxis'+(pi+1)]={title:{text:wrapB(yTitleClean(k)),font:titleFont},gridcolor:'rgba(0,0,0,0.06)',tickfont:tickFont,zeroline:false,linecolor:'rgba(0,0,0,0.15)',linewidth:1,mirror:true,
+        lo['xaxis'+(pi+1)]={title:Math.floor(pi/actC)+1===actR?{text:wrapB(xTitle),font:titleFont}:{text:''},gridcolor:'#ECEFF3',tickfont:tickFont,zeroline:false,linecolor:'#DEE2E8',linewidth:1,mirror:true,autorange:true};
+        lo['yaxis'+(pi+1)]={title:{text:wrapB(yTitleClean(k)),font:titleFont},gridcolor:'#ECEFF3',tickfont:tickFont,zeroline:false,linecolor:'#DEE2E8',linewidth:1,mirror:true,
           ...yRangeFor(k)};
         zones.forEach((z,zi)=>{shapes.push({type:'rect',xref:xk,yref:yk+' domain',x0:z.start,x1:z.end,y0:0,y1:1,fillcolor:VW_ZC[zi%VW_ZC.length],line:{color:VW_ZB[zi%VW_ZB.length],width:1,dash:'dot'},layer:'below'})});
         cases.forEach((cs,ci)=>{
@@ -2315,11 +2330,28 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
           try{Plotly.purge(ref.current)}catch(e){}
         }
         lastFontRef.current=fontKey;
-        Plotly.react(ref.current,tr,lo,{responsive:!finalW,displaylogo:false,scrollZoom:true});
+        Plotly.react(ref.current,tr,lo,{responsive:!finalW,displaylogo:false,scrollZoom:true,edits:{axisTitleText:true},
+          // 제목 없는 축(위쪽 줄의 x 축)에 마우스를 올리면 'Click to enter X axis title' 이 뜨던 것 → 빈칸
+          locales:{'en-US':{dictionary:{'Click to enter X axis title':' ','Click to enter Y axis title':' '}}}});
+        // 축 제목을 눌러 고치면 → 그 변수 이름으로 저장 (x 축 = 시간 이름). 비우면 원래 이름
+        plotsRef.current=nPlots;
+        const gd=ref.current;
+        if(gd.removeListener&&relayoutRef.current)gd.removeListener('plotly_relayout',relayoutRef.current);
+        relayoutRef.current=ev=>{for(const[key,val] of Object.entries(ev||{})){
+          const m=/^([xy])axis(\d*)\.title(?:\.text)?$/.exec(key);if(!m)continue;
+          const txt=String(typeof val==='object'&&val?val.text??'':val??'').replace(/<[^>]*>/g,'').trim();
+          if(m[1]==='y'){const k=plotsRef.current[(m[2]?+m[2]:1)-1];if(k)setLabRef.current?.(k,txt)}
+          else setLabRef.current?.(VW_TIME_LABEL,txt.replace(/\s*—\s*건조 시작 = 0\s*$/,''));
+          setTitleTick(t=>t+1)}};
+        gd.on('plotly_relayout',relayoutRef.current);
+        if(!gd.__vwNameEdit){gd.__vwNameEdit=1;gd.addEventListener('focusin',e=>{const el=e.target;
+          if(!el?.classList?.contains('plugin-editable')||!/<[^>]*>/.test(el.textContent))return;
+          el.textContent=el.textContent.replace(/<[^>]*>/g,'');
+          const r=document.createRange();r.selectNodeContents(el);const sel=window.getSelection();sel.removeAllRanges();sel.addRange(r)})}
       }
       else setErr('표시할 데이터 없음');
     }catch(e){console.error('VwChart:',e);setErr('렌더링 오류: '+e.message)}
-  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase]);
+  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick]);
 
   // 구간 통계
   const zoneStats=useMemo(()=>zones.map(z=>{
@@ -2468,10 +2500,12 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:5}}>
         <span style={{fontWeight:600,color:'var(--tx2)',fontSize:10}}>변수 / Y축</span>
         <div style={{display:'flex',gap:4,alignItems:'center'}}>
+          {nLab>0&&<button className="bt bs" onClick={()=>{if(confirm(`바꾼 변수 이름 ${nLab}개를 모두 원래 이름으로 되돌릴까요?`))clearLabels?.()}} title="바꾼 이름을 모두 원래 이름으로" style={{fontSize:9,padding:'2px 6px'}}>↺ 이름 {nLab}개</button>}
           <span style={{fontSize:9,color:'var(--tx3)'}}>{tab.plots.slice(0,tab.rows*tab.cols).length}개</span>
           <button className="bt bs" onClick={addPlot} style={{fontSize:9,padding:'2px 6px'}}>+ 변수</button>
         </div>
       </div>
+      <div className="vw-name-hint" style={{fontSize:9,color:'var(--tx3)',marginBottom:4}}>✏️ 또는 그래프의 축 이름을 눌러 이름 바꾸기 (Enter = 저장, 비우면 원래 이름)</div>
       <div style={{maxHeight:'28vh',overflowY:'auto'}}>
       {tab.plots.slice(0,tab.rows*tab.cols).map((k,i)=>{const yr=tab.yranges?.[k];const hasR=yr&&((yr[0]!=null&&yr[0]!=='')||(yr[1]!=null&&yr[1]!==''));
         return(<div key={i} style={{padding:'4px 2px',borderBottom:'1px solid var(--bd)'}}>
@@ -2485,8 +2519,17 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
           <select value={k} onChange={e=>setPlotVar(i,e.target.value)} style={{flex:1,fontSize:11,padding:'3px 4px',background:'var(--bg)',border:'1px solid var(--bd2)',borderRadius:4,color:'var(--tx)',minWidth:0}}>
             {allVars.map(v=><option key={v} value={v}>{lab(v)}</option>)}
           </select>
+          <button className="vw-name-edit" onClick={()=>setNameEdit(nameEdit?.k===k?null:{k,v:labels[k]||''})} title={labels[k]?`이름 바꿈: ${labels[k]} (원래 ${VL[k]||k}) — 누르면 고치기`:'그래프에 보이는 이름 바꾸기 (그래프의 축 이름을 눌러도 됨)'}
+            style={{fontSize:10,border:0,background:0,cursor:'pointer',padding:'0 2px',color:labels[k]?'var(--accent)':'var(--tx3)'}}>✏️</button>
           <button onClick={()=>removePlot(i)} title="삭제" style={{fontSize:10,border:0,background:0,color:'var(--red)',cursor:'pointer',padding:'0 4px'}}>×</button>
         </div>
+        {nameEdit?.k===k&&<div className="vw-name-row" style={{display:'flex',gap:3,alignItems:'center',marginTop:3,paddingLeft:22}}>
+          <input autoFocus value={nameEdit.v} placeholder={VL[k]||k} onChange={e=>setNameEdit({k,v:e.target.value})}
+            onKeyDown={e=>{if(e.key==='Enter'){setVarLabel?.(k,nameEdit.v);setNameEdit(null)}else if(e.key==='Escape')setNameEdit(null)}}
+            title="Enter = 저장 · Esc = 취소 · 비우면 원래 이름" style={{flex:1,minWidth:0,fontSize:10,padding:'2px 5px'}}/>
+          <button className="bt bs" onClick={()=>{setVarLabel?.(k,nameEdit.v);setNameEdit(null)}} style={{fontSize:9,padding:'2px 6px'}}>저장</button>
+          {labels[k]&&<button className="bt bs" onClick={()=>{setVarLabel?.(k,'');setNameEdit(null)}} title={`원래 이름: ${VL[k]||k}`} style={{fontSize:9,padding:'2px 6px'}}>↺</button>}
+        </div>}
         {/* 2행: Y축 min/max (들여쓰기) */}
         <div style={{display:'flex',gap:3,alignItems:'center',marginTop:3,paddingLeft:22}}>
           <span style={{fontSize:8,color:'var(--tx3)',minWidth:18}}>Y</span>
@@ -2539,7 +2582,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,
         </tr></thead>
         <tbody>{zoneStats.map(z=>z.stats.map((st,si)=><tr key={z.id+'-'+si} style={{borderTop:'1px solid var(--bd)'}}>
           {si===0&&<td rowSpan={z.stats.length} style={{padding:'4px 8px',color:'var(--teal)',verticalAlign:'top'}}>{z.start}~{z.end}</td>}
-          <td style={{padding:'4px 8px'}}>{st.key}</td>
+          <td style={{padding:'4px 8px'}} title={labels[st.key]?st.key:undefined}>{labels[st.key]||st.key}</td>
           {visCase.map(c=>{const d=st[c.name];return d?<React.Fragment key={c.name}><td style={{padding:'3px 6px',textAlign:'right'}}>{d.min}</td><td style={{padding:'3px 6px',textAlign:'right',color:'var(--teal)'}}>{d.avg}</td><td style={{padding:'3px 6px',textAlign:'right'}}>{d.max}</td></React.Fragment>:<React.Fragment key={c.name}><td style={{textAlign:'center'}}>-</td><td style={{textAlign:'center'}}>-</td><td style={{textAlign:'center'}}>-</td></React.Fragment>})}
         </tr>))}</tbody>
       </table>
@@ -3236,7 +3279,7 @@ const PERF_PRESETS=[
   {key:'P_Comp_Out',label:'평균 토출압력 [barg]',agg:'mean'},
 ];
 
-function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1,id,globalFont}){
+function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1,id,globalFont,labels=VW_NO_LABELS}){
   const BAR_COLORS=VW_COLORS;
   const ref=useRef();
   const[vars,setVars]=useState(defaultVars);
@@ -3256,8 +3299,8 @@ function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1
   const[barWidth,setBarWidth]=useState(0.8);
   const[open,setOpen]=useState(false);
 
-  const availKeys=useMemo(()=>{const s=new Set();cases.forEach(c=>{if(c?.data)Object.keys(c.data).forEach(k=>s.add(k))});return[...s].sort((a,b)=>{const la=VL[a]||a,lb=VL[b]||b;return la.localeCompare(lb,'ko')})},[cases]);
-  const getLabel=k=>{const p=PERF_PRESETS.find(x=>x.key===k);return p?p.label:k};
+  const availKeys=useMemo(()=>{const s=new Set();cases.forEach(c=>{if(c?.data)Object.keys(c.data).forEach(k=>s.add(k))});return[...s].sort((a,b)=>{const la=labels[a]||VL[a]||a,lb=labels[b]||VL[b]||b;return la.localeCompare(lb,'ko')})},[cases,labels]);
+  const getLabel=k=>{if(labels[k])return labels[k];const p=PERF_PRESETS.find(x=>x.key===k);return p?p.label:k};  // 개별선도에서 바꾼 이름이 먼저
   const getSummary=(d,key,agg)=>{const a=d?.[key];if(!a?.length)return null;const v=a.filter(x=>x!=null&&!isNaN(x));if(!v.length)return null;if(agg==='last')return v[v.length-1];if(agg==='mean')return v.reduce((a,b)=>a+b,0)/v.length;if(agg==='max')return Math.max(...v);if(agg==='min')return Math.min(...v);return v[v.length-1]};
   const addVar=()=>{const u=availKeys.filter(k=>!vars.some(v=>v.key===k)&&!/^Time_sec/i.test(k));if(!u.length)return;setVars(p=>[...p,{key:u[0],axis:'y1',type:'bar',agg:'last'}])};
   const removeVar=i=>setVars(p=>p.filter((_,j)=>j!==i));
@@ -3290,7 +3333,7 @@ function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1
     const lo={width:fW,height:chartH||400,margin:{l:70,r:70,t:30,b:60},barmode:'group',bargap:1-barWidth,bargroupgap:0.1,paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{family:ff,size:tkSize},xaxis:{title:xLabel?at(xLabel):undefined,tickfont:{size:tkSize,family:ff},linecolor:'#DEE2E8',linewidth:1},yaxis:{title:at(y1Label||'Y축'),tickfont:{size:tkSize,family:ff},range:r1,gridcolor:g1,linecolor:'#DEE2E8',linewidth:1,zeroline:false},legend:{orientation:'h',y:-.22,x:.5,xanchor:'center',font:{size:lgSize,family:ff},bgcolor:'rgba(255,255,255,.8)'}};
     if(vars.some(v=>v.axis==='y2'))lo.yaxis2={title:at(y2Label||'우측 Y축'),tickfont:{size:tkSize,family:ff},range:r2,overlaying:'y',side:'right',gridcolor:g2,linecolor:'#DEE2E8',linewidth:1,zeroline:false};
     try{Plotly.react(ref.current,traces,lo,{responsive:!fW,displaylogo:false})}catch(e){console.error('PerfChart:',e)}
-  },[cases,caseVis,caseColors,vars,grouped,chartH,chartW,xLabel,y1Label,y2Label,y1Range,y2Range,axisFontSize,axisBold,showDataLabels,dataLabelSize,dataLabelBold,y1Grid,y2Grid,barWidth,globalFont?.fontFamily,globalFont?.titleFontSize,globalFont?.tickFontSize,globalFont?.legendFontSize,globalFont?.titleBold]);
+  },[cases,caseVis,caseColors,vars,grouped,chartH,chartW,xLabel,y1Label,y2Label,y1Range,y2Range,axisFontSize,axisBold,showDataLabels,dataLabelSize,dataLabelBold,y1Grid,y2Grid,barWidth,globalFont?.fontFamily,globalFont?.titleFontSize,globalFont?.tickFontSize,globalFont?.legendFontSize,globalFont?.titleBold,labels]);
 
   return(<div style={{marginBottom:12}}>
     <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:4}}>
@@ -3332,7 +3375,7 @@ function PerfChart({cases,caseVis,caseColors,chartH,chartW,defaultVars,defaultY1
   </div>)
 }
 
-function VwPerf({cases,caseVis,caseColors,chartH,setChartH,chartW,setChartW}){
+function VwPerf({cases,caseVis,caseColors,chartH,setChartH,chartW,setChartW,labels}){
   const[fontFamily,setFontFamily]=useState('sans');
   const[titleFontSize,setTitleFontSize]=useState(12);
   const[tickFontSize,setTickFontSize]=useState(10);
@@ -3388,13 +3431,13 @@ function VwPerf({cases,caseVis,caseColors,chartH,setChartH,chartW,setChartW}){
     </div>
     {/* ═══ 메인 ═══ */}
     <div style={{minWidth:0}}>
-      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="ewd" globalFont={globalFont}
+      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="ewd" globalFont={globalFont} labels={labels}
         defaultVars={[{key:'E_WD',axis:'y1',type:'bar',agg:'last'}]}
         defaultY1="총 소비전력량 [Wh]"/>
-      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="rmc" globalFont={globalFont}
+      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="rmc" globalFont={globalFont} labels={labels}
         defaultVars={[{key:'RMC_calc',axis:'y1',type:'bar',agg:'last'}]}
         defaultY1="잔여수분율 [%]"/>
-      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="time" globalFont={globalFont}
+      <PerfChart cases={cases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} chartW={chartW} id="time" globalFont={globalFont} labels={labels}
         defaultVars={[{key:'Time_min',axis:'y1',type:'bar',agg:'last'}]}
         defaultY1="운전시간 [min]"/>
     </div>
