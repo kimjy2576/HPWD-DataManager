@@ -213,6 +213,60 @@ return<div key={c}>
 </>}
 </div>)}
 
+// ═══ Viewer 디폴트 슬롯 ═══ — 그래프·스타일을 이름 붙여 여러 개 저장·불러오기 (서버 config/saves/viewer → 다른 PC 에서도 같음)
+// ★ = 시작 기본: 데이터를 불러오면 이 슬롯의 그래프로 그림 (스타일은 Visualization 을 열 때). 없으면 처음 그래프
+function VwSlots({getData,onLoad,onReset,defName,onDefault}){
+  const[slots,setSlots]=useState([]);const[name,setName]=useState('');const[msg,setMsg]=useState('');
+  const reload=()=>fetch(`${API}/api/saves/viewer`).then(r=>r.json()).then(d=>setSlots(d.slots||[])).catch(()=>{});
+  useEffect(()=>{reload()},[]);
+  const flash=m=>{setMsg(m);setTimeout(()=>setMsg(''),3000)};
+  const url=n=>`${API}/api/saves/viewer/${encodeURIComponent(n)}`;
+  const save=async()=>{const n=name.trim();if(!n)return;
+    if(slots.some(x=>x.name===n)&&!confirm(`"${n}" 슬롯에 지금 그래프를 덮어쓸까요?`))return;
+    const data=getData();
+    try{const r=await fetch(url(n),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok){alert('저장 실패: '+(j.detail||r.status));return}
+      const saved=j.saved||n;
+      if(saved===defName)await onDefault(saved,data);   // ★ 슬롯을 고쳐 저장하면 시작 기본도 같이
+      setName(saved);reload();flash(`💾 "${saved}" 저장 — 탭 ${data.tabs.length}개`);
+    }catch(e){alert('저장 실패: '+e.message)}};
+  const load=async n=>{try{const r=await fetch(url(n));if(!r.ok)throw new Error(r.status);
+    onLoad(await r.json());setName(n);flash(`📂 "${n}" 불러옴`)}catch(e){alert('불러오기 실패: '+e.message)}};
+  const del=async n=>{if(!confirm(`"${n}" 슬롯을 지울까요?`+(n===defName?'\n(★ 시작 기본도 해제됩니다)':'')))return;
+    try{await fetch(url(n),{method:'DELETE'});if(n===defName)await onDefault(null);if(name===n)setName('');reload()}catch(e){alert('삭제 실패: '+e.message)}};
+  const star=async n=>{try{
+    if(n===defName){await onDefault(null);flash('★ 시작 기본 해제 — 데이터를 불러오면 처음 그래프');return}
+    const r=await fetch(url(n));if(!r.ok)throw new Error(r.status);
+    await onDefault(n,await r.json());flash(`★ "${n}" — 데이터를 불러오면 이 그래프로`)}catch(e){alert('실패: '+e.message)}};
+  const sb={fontSize:9,padding:'2px 6px',borderRadius:3,cursor:'pointer',fontFamily:'var(--font)'};
+  return(<div style={{padding:'4px 8px',background:'var(--bg3)',border:'1px solid var(--bd)',borderRadius:8,fontSize:11}}>
+    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:4,gap:4}}>
+      <span style={{fontWeight:600,color:'var(--tx2)',fontSize:10}}>Viewer 디폴트 슬롯</span>
+      <button className="bt bs" onClick={onReset} title="그래프(탭·변수·Y축 범위·글꼴)를 앱 처음 상태로 — 선 두께·크기는 그대로" style={{fontSize:9,padding:'2px 6px'}}>↺ 처음 그래프로</button>
+    </div>
+    <div style={{display:'flex',gap:3,marginBottom:4}}>
+      <input value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==='Enter'&&save()} placeholder="슬롯 이름 (같은 이름이면 덮어씀)"
+        style={{flex:1,minWidth:0,fontSize:10,padding:'3px 6px',background:'var(--bg2)',border:'1px solid var(--bd2)',borderRadius:4,color:'var(--tx)',fontFamily:'var(--font)'}}/>
+      <button className="bt bs" onClick={save} disabled={!name.trim()} title="지금 그래프·스타일을 이 이름으로 저장" style={{fontSize:9,padding:'3px 8px',borderColor:'var(--teal)',color:'var(--teal)'}}>💾 저장</button>
+    </div>
+    <div style={{maxHeight:170,overflowY:'auto'}}>
+      {slots.length===0&&<div style={{fontSize:9,color:'var(--tx3)',padding:'4px 2px'}}>저장된 슬롯 없음 — 이름을 넣고 💾 저장</div>}
+      {slots.map(x=>{const isDef=x.name===defName;return<div key={x.name} className="vw-slot" style={{display:'flex',alignItems:'center',gap:3,padding:'3px 0',borderTop:'1px solid var(--bd)'}}>
+        <button className="vw-slot-star" onClick={()=>star(x.name)} title={isDef?'시작 기본 해제':'시작 기본으로 — 데이터를 불러오면 이 슬롯의 그래프로 그림'}
+          style={{...sb,border:0,background:0,color:isDef?'#f59e0b':'var(--tx3)',fontSize:13,padding:'0 2px',lineHeight:1}}>{isDef?'★':'☆'}</button>
+        <span className="vw-slot-name" onClick={()=>setName(x.name)} title={`${x.name}${x.timestamp?' · '+new Date(x.timestamp).toLocaleString():''}\n누르면 이름 칸에 넣음 → 💾 저장으로 덮어쓰기`}
+          style={{flex:1,minWidth:0,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap',cursor:'pointer',fontWeight:isDef?600:400}}>{x.name}</span>
+        <span style={{fontSize:8,color:'var(--tx3)',whiteSpace:'nowrap'}}>{x.timestamp?new Date(x.timestamp).toLocaleDateString():''}</span>
+        <button onClick={()=>load(x.name)} style={{...sb,background:'var(--teal)',border:'1px solid var(--teal)',color:'#fff'}}>불러오기</button>
+        <button onClick={()=>del(x.name)} title="슬롯 삭제" style={{...sb,border:'1px solid rgba(239,68,68,.3)',background:0,color:'var(--red)',padding:'2px 4px'}}>×</button>
+      </div>})}
+    </div>
+    {msg&&<div style={{fontSize:9,color:'var(--teal)',marginTop:3}}>{msg}</div>}
+    <div style={{fontSize:8.5,color:'var(--tx3)',marginTop:3,lineHeight:1.45}}>슬롯 = 그래프(탭·변수·Y축 범위·글꼴) + 선 두께·크기·간격. ★ 시작 기본: 데이터를 불러오면 그 슬롯으로 그림 (같은 변수명 모드에서 저장한 것일 때). 서버에 저장돼 다른 PC 에서도 같음</div>
+  </div>)
+}
+
 // ═══ 세이브 슬롯 공용 컴포넌트 ═══
 function SaveSlots({category,getData,onLoad,label}){
   const[slots,setSlots]=useState([]);
@@ -1422,19 +1476,14 @@ const[sub,setSub]=useState('chart'); // chart | psych | ph
 const[lw,setLw]=useState(2);
 const[xGap,setXGap]=useState(.25);
 const[yGap,setYGap]=useState(.35);
-// 시작 시 디폴트 자동 로드
+// 시작 기본(★ 슬롯): 스타일은 지금 바로, 그래프(탭)는 데이터를 불러올 때 VwChart 가 씀
+// (예전에는 차트가 뜨기 전에 탭을 넣으려다 대부분 놓쳤음 — 데이터를 불러온 뒤에야 차트가 생기므로)
+const[vwDefault,setVwDefault]=useState(null);
 useEffect(()=>{fetch(`${API}/api/default-viewer-settings`).then(r=>r.json()).then(d=>{
+  if(!d||typeof d!=='object')return;
   if(d.lw!=null)setLw(d.lw);if(d.xGap!=null)setXGap(d.xGap);if(d.yGap!=null)setYGap(d.yGap);
   if(d.chartH!=null)setChartH(d.chartH);if(d.chartW!=null)setChartW(d.chartW);if(d.dragMode!=null)setDragMode(d.dragMode);
-  // VwChart 마운트 후 tabs 복원 (지연 + ref 유효성 체크)
-  if(d.tabs&&Array.isArray(d.tabs)){
-    const tryApply=(retry=0)=>{
-      if(vwChartRef?.current?.setTabs){
-        vwChartRef.current.setTabs(d.tabs.map((t,i)=>({...t,id:Date.now()+i})));
-      }else if(retry<20){setTimeout(()=>tryApply(retry+1),150)}
-    };
-    setTimeout(()=>tryApply(),300);
-  }
+  if(Array.isArray(d.tabs)&&d.tabs.length)setVwDefault(d);
 }).catch(()=>{})},[]);
 const vwChartRef=useRef(null);
 const[dragMode,setDragMode]=useState('xy');
@@ -1906,7 +1955,7 @@ return(<div>
   </div>
 
   <ErrorBound>
-  <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
+  <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
   <div style={{display:sub==='psych'?'block':'none'}}><VwPsych cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode}/></div>
   <div style={{display:sub==='ph'?'block':'none'}}><VwPh cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} cfg={cfg}/></div>
   <div style={{display:sub==='perf'?'block':'none'}}><VwPerf cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
@@ -1988,7 +2037,7 @@ const VL={
 const yTitle=k=>VL[k]?`<b>${VL[k]}</b>`:`<b>${k}</b>`;
 
 // ═══ Viewer: 라인차트 ═══
-function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
+function VwChart({vwRef,vwDefault,setVwDefault,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
   // 변수명 모드: 자동 / 표준(Calc) / 원본(Merge)
   const[vmode,setVmode]=useState(()=>{try{return localStorage.getItem('vwc_mode')||'auto'}catch{return'auto'}});
   useEffect(()=>{try{localStorage.setItem('vwc_mode',vmode)}catch{}},[vmode]);
@@ -2036,7 +2085,8 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
   };
 
   // 탭 = 카테고리 (생성/삭제 가능)
-  const initTabs=()=>{
+  // 처음 그래프 (앱 기본) — '↺ 처음 그래프로' 가 되돌리는 상태
+  const builtinTabs=()=>{
     if(mode==='merge'){
       // Merge 파일은 Calc 용 카테고리 형식을 쓰지 않고 전체 변수를 한 탭에 표시
       // (온도→압력→압축기·팬→전력→기타 순으로 모아서 비슷한 그래프끼리 붙여 둠)
@@ -2051,6 +2101,13 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
     });
     return ts;
   };
+  // 데이터를 불러오면: ★ 시작 기본 슬롯이 있고 같은 변수명 모드(표준/원본)에서 저장한 것이면 그 그래프, 아니면 처음 그래프
+  const initTabs=()=>{
+    const d=vwDefault;
+    if(Array.isArray(d?.tabs)&&d.tabs.length&&(d.mode||'calc')===mode)
+      return d.tabs.map((t,i)=>({...t,yranges:t.yranges||{},plots:Array.isArray(t.plots)?t.plots:[],id:Date.now()+i}));
+    return builtinTabs();
+  };
   const[tabs,setTabs]=useState(()=>initTabs());
   const[tabIdx,setTabIdx]=useState(0);
   // vwRef로 tabs/setTabs 외부 노출 (디폴트 저장/불러오기용)
@@ -2059,6 +2116,26 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
   useEffect(()=>{if(cases?.length)setTabs(initTabs())},[allVars.length,mode]);
 
   const tab=tabs[tabIdx]||tabs[0];
+  // 슬롯에 넣는 것 = 그래프(탭·변수·Y축 범위·글꼴) + 스타일(선 두께·크기·간격·드래그) + 스무딩
+  const slotData=()=>({version:2,type:'viewer_default',mode,lw,xGap,yGap,chartH,chartW,dragMode,tabIdx,smOn,smM,smW,
+    tabs:tabs.map(x=>({name:x.name,rows:x.rows,cols:x.cols,plots:x.plots,yranges:x.yranges||{},fontFamily:x.fontFamily,
+      titleFontSize:x.titleFontSize,tickFontSize:x.tickFontSize,legendFontSize:x.legendFontSize,titleBold:x.titleBold}))});
+  const applySlot=d=>{if(!d)return;
+    if(d.lw!=null)setLw(d.lw);if(d.xGap!=null)setXGap(d.xGap);if(d.yGap!=null)setYGap(d.yGap);
+    if(d.chartH!=null)setChartH(d.chartH);if(d.chartW!=null)setChartW(d.chartW);if(d.dragMode!=null)setDragMode(d.dragMode);
+    if(d.smOn!=null)setSmOn(d.smOn);if(d.smM)setSmM(d.smM);if(d.smW)setSmW(d.smW);
+    if(Array.isArray(d.tabs)&&d.tabs.length){
+      setTabs(d.tabs.map((t,i)=>({...t,yranges:t.yranges||{},plots:Array.isArray(t.plots)?t.plots:[],id:Date.now()+i})));
+      setTabIdx(Math.max(0,Math.min(+d.tabIdx||0,d.tabs.length-1)))}};
+  // ★ 시작 기본 지정/해제 (서버 config/viewer_default.json — 슬롯 내용을 복사해 둠)
+  const setStartDefault=async(name,data)=>{
+    if(!name){await fetch(`${API}/api/default-viewer-settings`,{method:'DELETE'}).catch(()=>{});setVwDefault?.(null);return}
+    const d={...data,slot_name:name};
+    const r=await fetch(`${API}/api/save-default-viewer-settings`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+    if(!r.ok)throw new Error(r.status);
+    setVwDefault?.(d)};
+  const resetGraphs=()=>{if(!confirm('그래프를 처음 상태로 되돌릴까요?\n(탭·변수·Y축 범위·글꼴 — 선 두께·크기는 그대로, \'↺ 스타일 초기화\' 로 따로)\n\n지금 그래프를 남기려면 먼저 슬롯에 저장하세요.'))return;
+    setTabs(builtinTabs());setTabIdx(0)};
   const updateTab=(upd)=>setTabs(ts=>ts.map((t,i)=>i===tabIdx?{...t,...upd}:t));
   const removeTab=(i)=>{if(tabs.length<=1)return;setTabs(ts=>ts.filter((_,j)=>j!==i));setTabIdx(ti=>Math.min(ti,tabs.length-2))};
   const addCustomTab=()=>{
@@ -2213,18 +2290,15 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
     </div>)}
     <button className="bt bs" onClick={addCustomTab} style={{fontSize:9,padding:'3px 8px'}}>+ 탭</button>
     <span style={{width:1,height:14,background:'var(--bd2)'}}/>
-    <button className="bt bs" onClick={()=>{
-      const cfg={version:1,type:'viewer_chart_settings',tabs:tabs.map(t=>({name:t.name,rows:t.rows,cols:t.cols,plots:t.plots,yranges:t.yranges||{}})),tabIdx,smOn,smM,smW,zones,timestamp:new Date().toISOString()};
+    <button className="bt bs" title="지금 그래프·스타일을 JSON 파일로 내려받기 (다른 서버로 옮길 때) — 이름 붙여 두려면 왼쪽 'Viewer 디폴트 슬롯'" onClick={()=>{
+      const cfg={...slotData(),type:'viewer_chart_settings',zones,timestamp:new Date().toISOString()};
       const blob=new Blob([JSON.stringify(cfg,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='viewer_chart_settings.json';a.click()
-    }} style={{fontSize:9,padding:'3px 8px'}}>💾 저장</button>
-    <button className="bt bs" onClick={()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.json';inp.onchange=ev=>{
+    }} style={{fontSize:9,padding:'3px 8px'}}>📤 내보내기</button>
+    <button className="bt bs" title="내보낸 JSON 파일에서 그래프·스타일 불러오기" onClick={()=>{const inp=document.createElement('input');inp.type='file';inp.accept='.json';inp.onchange=ev=>{
       const f=ev.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=e=>{try{
-        const c=JSON.parse(e.target.result);if(c.tabs){
-          setTabs(c.tabs.map((t,i)=>({...t,id:Date.now()+i})));setTabIdx(c.tabIdx||0);
-          if(c.smOn!=null)setSmOn(c.smOn);if(c.smM)setSmM(c.smM);if(c.smW)setSmW(c.smW);
-          if(c.zones)setZones(c.zones);
-        }}catch(er){alert('설정 파일 파싱 실패')}};rd.readAsText(f)};inp.click()
-    }} style={{fontSize:9,padding:'3px 8px'}}>📂 불러오기</button>
+        const c=JSON.parse(e.target.result);if(c.tabs){applySlot(c);if(c.zones)setZones(c.zones)}
+      }catch(er){alert('설정 파일 파싱 실패')}};rd.readAsText(f)};inp.click()
+    }} style={{fontSize:9,padding:'3px 8px'}}>📥 가져오기</button>
   </div>
 
   <div style={{display:'grid',gridTemplateColumns:`${sideW}px 4px 1fr`,gap:0,alignItems:'start'}}>
@@ -2327,27 +2401,8 @@ function VwChart({vwRef,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChar
       <button className="bt bs" onClick={()=>{setChartH(750);setChartW(0);setLw(2);setXGap(.25);setYGap(.35)}} style={{fontSize:9,padding:'2px 6px',color:'var(--tx3)',width:'100%'}}>↺ 스타일 초기화</button>
     </div>
 
-    {/* ── 구역 6: 저장/불러오기 ── */}
-    <div style={{padding:'4px 8px',background:'var(--bg3)',border:'1px solid var(--bd)',borderRadius:8,fontSize:11}}>
-      <div style={{fontWeight:600,color:'var(--tx2)',fontSize:10,marginBottom:3}}>Viewer 디폴트</div>
-      <div style={{display:'flex',gap:3}}>
-        <button className="bt bs" onClick={async()=>{try{
-          const t=vwRef?.current?.getTabs?.()||[];
-          const tabsLite=t.map(x=>({name:x.name,rows:x.rows,cols:x.cols,plots:x.plots,yranges:x.yranges||{},fontFamily:x.fontFamily,titleFontSize:x.titleFontSize,tickFontSize:x.tickFontSize,legendFontSize:x.legendFontSize,titleBold:x.titleBold}));
-          await fetch(`${API}/api/save-default-viewer-settings`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({lw,xGap,yGap,chartH,chartW,dragMode,tabs:tabsLite})});
-          alert(`✅ Viewer 디폴트 저장\n- 공통 설정 (선두께/크기/간격)\n- 카테고리 ${tabsLite.length}개 (변수/Y축 범위/글꼴 포함)`);
-        }catch(e){alert('실패: '+e.message)}}} style={{borderColor:'var(--teal)',color:'var(--teal)',fontSize:9,padding:'3px 6px',flex:1}}>⭐ 저장</button>
-        <button className="bt bs" onClick={async()=>{try{
-          const r=await fetch(`${API}/api/default-viewer-settings`);const d=await r.json();
-          if(d.lw!=null)setLw(d.lw);if(d.xGap!=null)setXGap(d.xGap);if(d.yGap!=null)setYGap(d.yGap);
-          if(d.chartH!=null)setChartH(d.chartH);if(d.chartW!=null)setChartW(d.chartW);if(d.dragMode!=null)setDragMode(d.dragMode);
-          if(d.tabs&&Array.isArray(d.tabs)&&vwRef?.current?.setTabs){
-            vwRef.current.setTabs(d.tabs.map((t,i)=>({...t,id:Date.now()+i})));
-          }
-          alert(`✅ 불러옴${d.tabs?`\n- 카테고리 ${d.tabs.length}개 복원`:''}`);
-        }catch(e){alert('실패: '+e.message)}}} style={{color:'var(--teal)',fontSize:9,padding:'3px 6px',flex:1}}>⭐ 불러오기</button>
-      </div>
-    </div>
+    {/* ── 구역 6: Viewer 디폴트 슬롯 + 처음 그래프로 ── */}
+    <VwSlots getData={slotData} onLoad={applySlot} onReset={resetGraphs} defName={vwDefault?.slot_name||''} onDefault={setStartDefault} mode={mode}/>
 
     {/* ── 구역 5: 변수 선택 + Y축 범위 ── */}
     <div style={{padding:'4px 8px',background:'var(--bg3)',border:'1px solid var(--bd)',borderRadius:8,fontSize:11}}>

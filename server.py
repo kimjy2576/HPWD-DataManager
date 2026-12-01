@@ -1027,11 +1027,41 @@ def update_config(body: dict):
     return {"status": "ok"}
 
 
+def _slot_dir(category):
+    """세이브 슬롯 폴더 config/saves/<category> — 이름에 경로 문자(/ \\ ..)가 있으면 400."""
+    return BASE_DIR / "config" / "saves" / _check_name(category, "슬롯 분류명")
+
+
+def _migrate_viewer_default():
+    """예전 'Viewer 디폴트'(config/viewer_default.json, 슬롯 없이 하나)를 슬롯 '기본'으로 옮기고 ★(시작 기본)로 표시. 한 번만."""
+    import json
+    p = BASE_DIR / "config" / "viewer_default.json"
+    if not p.exists():
+        return
+    try:
+        d = json.loads(p.read_text("utf-8"))
+    except Exception:
+        return
+    if not isinstance(d, dict) or d.get("slot_name") or not (d.get("tabs") or d.get("lw") is not None):
+        return
+    sd = _slot_dir("viewer")
+    sd.mkdir(parents=True, exist_ok=True)
+    name = "기본"
+    while (sd / f"{name}.json").exists():
+        name += "_예전"
+    d["slot_name"] = name
+    (sd / f"{name}.json").write_text(json.dumps(d, ensure_ascii=False, indent=2), "utf-8")
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=2), "utf-8")
+    print(f"  [viewer] 예전 Viewer 디폴트 → 슬롯 '{name}' (★ 시작 기본)")
+
+
 @app.get("/api/saves/{category}")
 def list_saves(category: str):
-    """세이브 슬롯 목록. category: merge/calc/formula"""
+    """세이브 슬롯 목록. category: merge/calc/formula/viewer"""
     import json
-    d = BASE_DIR / "config" / "saves" / category
+    if category == "viewer":
+        _migrate_viewer_default()
+    d = _slot_dir(category)
     d.mkdir(parents=True, exist_ok=True)
     slots = []
     for f in sorted(d.glob("*.json"), key=os.path.getmtime, reverse=True):
@@ -1047,7 +1077,8 @@ def list_saves(category: str):
 def save_slot(category: str, name: str, req: dict):
     """세이브 슬롯에 저장."""
     import json
-    d = BASE_DIR / "config" / "saves" / category
+    d = _slot_dir(category)
+    name = _check_name(name, "슬롯 이름")
     d.mkdir(parents=True, exist_ok=True)
     req["timestamp"] = pd.Timestamp.now().isoformat()
     req["slot_name"] = name
@@ -1059,7 +1090,7 @@ def save_slot(category: str, name: str, req: dict):
 def load_slot(category: str, name: str):
     """세이브 슬롯에서 불러오기."""
     import json
-    p = BASE_DIR / "config" / "saves" / category / f"{name}.json"
+    p = _slot_dir(category) / f"{_check_name(name, '슬롯 이름')}.json"
     if not p.exists():
         raise HTTPException(404, f"슬롯 없음: {name}")
     return json.loads(p.read_text("utf-8"))
@@ -1068,7 +1099,7 @@ def load_slot(category: str, name: str):
 @app.delete("/api/saves/{category}/{name}")
 def delete_slot(category: str, name: str):
     """세이브 슬롯 삭제."""
-    p = BASE_DIR / "config" / "saves" / category / f"{name}.json"
+    p = _slot_dir(category) / f"{_check_name(name, '슬롯 이름')}.json"
     if not p.exists():
         raise HTTPException(404, f"슬롯 없음: {name}")
     p.unlink()
@@ -1159,8 +1190,9 @@ def save_default_formula_settings(req: dict):
 
 @app.get("/api/default-viewer-settings")
 def get_default_viewer_settings():
-    """기본 Viewer 그래프 설정 반환."""
+    """Viewer 시작 기본(★ 슬롯) 반환 — 없으면 {}."""
     import json
+    _migrate_viewer_default()   # 예전 단일 디폴트면 슬롯 '기본' 으로 옮기고 slot_name 표시
     p = BASE_DIR / "config" / "viewer_default.json"
     if not p.exists():
         return {}
@@ -1169,12 +1201,21 @@ def get_default_viewer_settings():
 
 @app.post("/api/save-default-viewer-settings")
 def save_default_viewer_settings(req: dict):
-    """현재 Viewer 설정을 디폴트로 저장."""
+    """Viewer 시작 기본(★) 저장 — 슬롯 내용 + slot_name. 시작할 때 스타일, 데이터를 불러올 때 그래프에 씀."""
     import json
     p = BASE_DIR / "config" / "viewer_default.json"
     req["timestamp"] = pd.Timestamp.now().isoformat()
     p.write_text(json.dumps(req, ensure_ascii=False, indent=2), "utf-8")
     return {"saved": True, "path": str(p)}
+
+
+@app.delete("/api/default-viewer-settings")
+def delete_default_viewer_settings():
+    """Viewer 시작 기본(★) 해제 — 처음 그래프로 시작. 슬롯은 그대로."""
+    p = BASE_DIR / "config" / "viewer_default.json"
+    if p.exists():
+        p.unlink()
+    return {"deleted": True}
 
 
 @app.get("/api/validate-refrigerant/{name}")
