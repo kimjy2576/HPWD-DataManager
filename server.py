@@ -3286,6 +3286,7 @@ class ResFolderReq(BaseModel):
     name: str
     new_name: Optional[str] = None
     parent: str = ""             # 만들기: 이 폴더 안에 / 옮기기: 이 폴더 안으로 ('' = results 바로 아래)
+    nested: bool = False         # 만들기: True 면 name 의 '/' = 하위 단계 (예전 브라우저 폴더 옮기기용). 보통은 '/' 도 이름의 일부
 
 
 class ResMoveReq(BaseModel):
@@ -3311,6 +3312,15 @@ def list_result_folders():
     return {"folders": sorted(folders, key=str.lower), "root": str(RESULT_DIR)}
 
 
+# 폴더 이름에 못 쓰는 문자(Windows) → 모양이 같은 전각 문자. '/' 를 넣어도 하위 폴더가 생기지 않고 이름에 그대로 보임
+_FOLDER_CHAR_FIX = str.maketrans({"/": "／", "\\": "＼", ":": "：", "*": "＊", "?": "？", '"': "＂", "<": "＜", ">": "＞", "|": "｜"})
+
+
+def _folder_name_in(name):
+    """사용자가 친 폴더 이름 → 실제 폴더 이름 (못 쓰는 문자는 전각 문자로)."""
+    return str(name or "").translate(_FOLDER_CHAR_FIX)
+
+
 def _check_folder_name(name):
     n = _check_name(name, "폴더 이름")
     if _hidden_dir(n):
@@ -3320,12 +3330,16 @@ def _check_folder_name(name):
 
 @app.post("/api/result-folders")
 def create_result_folder(req: ResFolderReq):
-    """새 폴더 — parent 폴더 안에 만든다 (parent='' → results 바로 아래).
-    이름에 '/' 를 넣으면 여러 단계를 한 번에 만든다 (예: '2026-11/건조A')."""
+    """새 폴더 — parent 폴더 안에 한 단계로 만든다 (parent='' → results 바로 아래).
+    이름의 '/' 등 폴더 이름에 못 쓰는 문자는 전각 문자로 바꿔 이름에 그대로 둠 (예: '23℃/50%' → '23℃／50%').
+    하위 폴더는 parent 로. nested=True 일 때만 '/' 를 단계로 봄 (예전 브라우저 폴더 옮기기)."""
     base = _res_folder_path(req.parent)
     if not base.is_dir():
         raise HTTPException(404, f"상위 폴더 없음: {req.parent}")
-    parts = [x for x in str(req.name or "").replace("\\", "/").split("/") if x.strip()]
+    if req.nested:
+        parts = [x for x in str(req.name or "").replace("\\", "/").split("/") if x.strip()]
+    else:
+        parts = [_folder_name_in(req.name)] if str(req.name or "").strip() else []
     if not parts:
         raise HTTPException(400, "폴더 이름이 비어 있습니다")
     p = base.joinpath(*[_check_folder_name(x) for x in parts])
@@ -3343,7 +3357,7 @@ def rename_result_folder(req: ResFolderReq):
     src = _res_folder_path(req.name)
     if src == RESULT_DIR or not src.is_dir():
         raise HTTPException(404, f"폴더 없음: {req.name}")
-    dst = src.parent / _check_folder_name(req.new_name)
+    dst = src.parent / _check_folder_name(_folder_name_in(req.new_name))
     if dst.exists() and not _samefile(src, dst):
         raise HTTPException(409, f"같은 이름의 폴더가 이미 있습니다: {dst.name}")
     try:

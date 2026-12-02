@@ -51,6 +51,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);font-size:13px
 .bt{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 14px;border-radius:6px;font-size:13px;font-weight:600;border:1px solid var(--bd2);background:var(--bg2);color:var(--ink2);cursor:pointer;transition:background .12s,border-color .12s,color .12s;font-family:var(--font);white-space:nowrap;line-height:1.35}
 .bt:hover{background:var(--hover)}.bt:disabled{opacity:.45;cursor:not-allowed}
 .bt.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)}
+/* 개별선도: 축 이름을 누르면 이름 고치기 (원본 변수명 표시 중엔 y 축은 안 고침) */
+.vw-chart g[class*="title"] text{cursor:text}
+.vw-chart.vw-raw g[class^="g-y"][class$="title"] text{cursor:default}
 .bp,.bg{background:var(--accent);border-color:var(--accent);color:#fff}.bp:hover,.bg:hover{background:var(--accent2);border-color:var(--accent2)}
 .bp:disabled,.bg:disabled{background:var(--accent);border-color:var(--accent)}
 .bs{padding:4px 10px;font-size:12px;border-radius:5px}
@@ -1465,6 +1468,9 @@ function ProjChannelsDialog({data,onClose}){
   </div>);
 }
 
+// 폴더 이름에 못 쓰는 문자(Windows) → 모양이 같은 전각 문자 (서버 _folder_name_in 과 같음). '/' 를 넣어도 하위 폴더가 생기지 않음
+const FOLDER_FW={'/':'／','\\':'＼',':':'：','*':'＊','?':'？','"':'＂','<':'＜','>':'＞','|':'｜'};
+const folderNameIn=t=>String(t||'').replace(/[\\/:*?"<>|]/g,c=>FOLDER_FW[c]);
 function VwRenameDialog({dlg,root,busy,onCancel,onOk}){
   const[v,setV]=useState(dlg.value);
   const[alsoSrc,setAlsoSrc]=useState(true);
@@ -1473,14 +1479,15 @@ function VwRenameDialog({dlg,root,busy,onCancel,onOk}){
   const t=v.trim();
   const srcDirs=[...new Set((dlg.files||[]).map(f=>f.source_dir).filter(Boolean))];
   const sep='\\';
-  const isNew=dlg.kind==='newfolder';   // 새 (하위) 폴더 — '/' 로 여러 단계를 한 번에
-  const newParts=isNew?t.split(/[\\/]/).map(x=>x.trim()).filter(Boolean):[];
+  const isNew=dlg.kind==='newfolder';   // 새 (하위) 폴더 — 한 단계 (하위 폴더는 폴더 줄의 +📁)
+  const isFolder=isNew||dlg.kind==='folder';
+  const fsT=isFolder?folderNameIn(t):t;   // 실제 폴더 이름: '/' 등 못 쓰는 문자 → 전각 문자
   const after=dlg.kind==='folder'
-    ?[(root?root+sep:'')+[...dlg.folder.split('/').slice(0,-1),t].join(sep)]
-    :isNew?[(root?root+sep:'')+[...(dlg.parent?dlg.parent.split('/'):[]),...newParts].join(sep)]
+    ?[(root?root+sep:'')+[...dlg.folder.split('/').slice(0,-1),fsT].join(sep)]
+    :isNew?[(root?root+sep:'')+[...(dlg.parent?dlg.parent.split('/'):[]),fsT].join(sep)]
     :(dlg.files||[]).map(f=>t+(dlg.kind==='case'?f.name.slice(dlg.base.length):dlg.suffix));
-  const bad=isNew?/[<>:"|?*]/.test(t):/[<>:"/\\|?*]/.test(t);
-  const ok=t&&t!==dlg.value&&!bad&&(!isNew||newParts.length>0);
+  const bad=!isFolder&&/[<>:"/\\|?*]/.test(t);
+  const ok=t&&fsT!==dlg.value&&!bad;
   const submit=()=>{if(ok&&!busy)onOk(t,alsoSrc)};
   return(<div onMouseDown={onCancel} style={{position:'fixed',inset:0,background:'rgba(0,0,0,.35)',zIndex:2000,display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
     <div onMouseDown={e=>e.stopPropagation()} style={{background:'var(--bg)',border:'1px solid var(--bd2)',borderRadius:10,padding:18,width:'min(600px,100%)',boxShadow:'0 12px 36px rgba(0,0,0,.25)'}}>
@@ -1489,10 +1496,11 @@ function VwRenameDialog({dlg,root,busy,onCancel,onOk}){
         <input ref={inp} type="text" value={v} onChange={e=>setV(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')submit();if(e.key==='Escape')onCancel()}} style={{flex:1,fontFamily:'var(--mono)',fontSize:12,padding:'6px 8px'}}/>
         {dlg.kind==='file'&&<span style={{fontFamily:'var(--mono)',fontSize:12,color:'var(--tx3)',whiteSpace:'nowrap'}}>{dlg.suffix}</span>}
       </div>
-      {bad&&<div style={{fontSize:11,color:'var(--red)',marginTop:6}}>{isNew?': * ? " < > |':'\\ / : * ? " < > |'} 는 이름에 쓸 수 없습니다</div>}
+      {bad&&<div style={{fontSize:11,color:'var(--red)',marginTop:6}}>{'\\ / : * ? " < > |'} 는 이름에 쓸 수 없습니다</div>}
+      {isFolder&&fsT!==t&&<div className="vw-fw-note" style={{fontSize:11,color:'var(--tx2)',marginTop:6}}>'/' 같은 문자는 폴더 이름에 못 써서 모양이 같은 전각 문자(／ 등)로 바꿔 만듭니다 — 하위 폴더는 생기지 않음</div>}
       <div className="it" style={{marginTop:10}}>{isNew?'만들어질 실제 위치':dlg.kind==='folder'?'바뀐 뒤 실제 위치':'바뀐 뒤 파일 이름'}</div>
       <div style={{fontFamily:'var(--mono)',fontSize:11,color:'var(--tx2)',maxHeight:130,overflowY:'auto',background:'var(--bg2)',padding:'6px 8px',borderRadius:6,marginTop:4,wordBreak:'break-all'}}>{after.map(a=><div key={a}>{a}</div>)}</div>
-      {isNew&&<div className="it" style={{marginTop:8}}>results 안에 실제 폴더로 만들어집니다. '/' 를 넣으면 여러 단계를 한 번에 만듭니다 (예: 2026-11/건조A).</div>}
+      {isNew&&<div className="it" style={{marginTop:8}}>results 안에 실제 폴더로 만들어집니다. 하위 폴더는 만든 폴더 줄의 +📁 로 만드세요.</div>}
       {dlg.kind!=='folder'&&!isNew&&(srcDirs.length>0
         ?<label style={{display:'flex',gap:6,alignItems:'flex-start',marginTop:12,fontSize:12,cursor:'pointer'}}>
           <input type="checkbox" checked={alsoSrc} onChange={e=>setAlsoSrc(e.target.checked)} style={{accentColor:'var(--teal)',marginTop:2}}/>
@@ -1766,7 +1774,7 @@ return(<div>
         try{
           for(const fn of legacy.folders){
             const bases=new Set(Object.entries(legacy.map||{}).filter(([,v])=>v===fn).map(([b])=>b));
-            const r=await fetch(`${API}/api/result-folders`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:fn})});
+            const r=await fetch(`${API}/api/result-folders`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:fn,nested:true})});
             if(r.ok)made++;else if(r.status!==409){const d=await r.json().catch(()=>({}));errs.push(`${fn}: ${d.detail||r.status}`);continue}
             const names=files.filter(f=>bases.has(vwBase(f.name))||bases.has(oldBase(f.name))).map(f=>f.name);
             if(!names.length)continue;
@@ -2205,13 +2213,14 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
 
   const tab=tabs[tabIdx]||tabs[0];
   // 슬롯에 넣는 것 = 그래프(탭·변수·Y축 범위·글꼴) + 스타일(선 두께·크기·간격·드래그) + 스무딩
-  const slotData=()=>({version:2,type:'viewer_default',mode,lw,xGap,yGap,chartH,chartW,dragMode,tabIdx,smOn,smM,smW,
+  const slotData=()=>({version:2,type:'viewer_default',mode,lw,xGap,yGap,chartH,chartW,dragMode,tabIdx,smOn,smM,smW,yName,
     tabs:tabs.map(x=>({name:x.name,rows:x.rows,cols:x.cols,plots:x.plots,yranges:x.yranges||{},fontFamily:x.fontFamily,
       titleFontSize:x.titleFontSize,tickFontSize:x.tickFontSize,legendFontSize:x.legendFontSize,titleBold:x.titleBold}))});
   const applySlot=d=>{if(!d)return;
     if(d.lw!=null)setLw(d.lw);if(d.xGap!=null)setXGap(d.xGap);if(d.yGap!=null)setYGap(d.yGap);
     if(d.chartH!=null)setChartH(d.chartH);if(d.chartW!=null)setChartW(d.chartW);if(d.dragMode!=null)setDragMode(d.dragMode);
     if(d.smOn!=null)setSmOn(d.smOn);if(d.smM)setSmM(d.smM);if(d.smW)setSmW(d.smW);
+    if(d.yName)setYName(d.yName==='raw'?'raw':'label');
     if(Array.isArray(d.tabs)&&d.tabs.length){
       setTabs(d.tabs.map((t,i)=>({...t,yranges:t.yranges||{},plots:Array.isArray(t.plots)?t.plots:[],id:Date.now()+i})));
       setTabIdx(Math.max(0,Math.min(+d.tabIdx||0,d.tabs.length-1)))}};
@@ -2248,7 +2257,28 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
   const plotsRef=useRef([]),relayoutRef=useRef(null),setLabRef=useRef(null);setLabRef.current=setVarLabel;
   const[nameEdit,setNameEdit]=useState(null);   // 왼쪽 목록에서 이름 고치는 중 {k, v}
   const[titleTick,setTitleTick]=useState(0);     // 그래프에서 축 이름을 고친 뒤 다시 그리기
+  // y축 이름: 'label' = 변경 이름(바꾼 이름 → 기본 한글 이름) · 'raw' = 원본 변수명(열 이름 + 단위). 이 브라우저에 기억 · 슬롯에도 저장
+  const[yName,setYName]=useState(()=>{try{return localStorage.getItem('vw_yname')==='raw'?'raw':'label'}catch{return'label'}});
+  useEffect(()=>{try{localStorage.setItem('vw_yname',yName)}catch{}},[yName]);
+  // 그래프 축 이름을 누르면 여는 한 줄 입력 칸 (Plotly 기본 편집 칸은 세로 축에서 칠수록 위아래로 움직이고 늘어나서 대신 씀)
+  const[axEdit,setAxEdit]=useState(null);         // {k, v, orig, left, top, w}
+  const axRef=useRef(null);axRef.current=axEdit;
+  const axCancelRef=useRef(false),titleClickRef=useRef(null);
   const nLab=Object.keys(labels||{}).length;
+  titleClickRef.current=(ax,n,g)=>{
+    const wrap=containerRef.current;if(!wrap)return;
+    const k=ax==='y'?plotsRef.current[n-1]:VW_TIME_LABEL;if(!k)return;
+    if(ax==='y'&&yName==='raw')return;   // 원본 변수명 표시 중엔 고치지 않음 (✏️ 는 됨)
+    const tb=g.getBoundingClientRect(),wb=wrap.getBoundingClientRect();
+    const w=Math.max(180,Math.min(320,wrap.clientWidth-16));
+    let left=(ax==='y'?tb.left:tb.left+tb.width/2-w/2)-wb.left+wrap.scrollLeft;
+    let top=(ax==='y'?tb.top+tb.height/2-26:tb.top-6)-wb.top;
+    left=Math.max(4,Math.min(left,wrap.scrollWidth-w-4));top=Math.max(4,Math.min(top,wrap.clientHeight-60));
+    const cur=k===VW_TIME_LABEL?(labels[VW_TIME_LABEL]||'Time [min]'):(labels[k]||VL[k]||k);
+    axCancelRef.current=false;setAxEdit({k,v:cur,orig:cur,left,top,w})};
+  const commitAx=()=>{const a=axRef.current;if(!a)return;setAxEdit(null);
+    if(axCancelRef.current)return;
+    if(a.v.trim()!==a.orig.trim())setVarLabel?.(a.k,a.v)};
 
   // 구간
   const[zones,setZones]=useState([]);const[zs,setZs]=useState('');const[ze,setZe]=useState('');
@@ -2314,7 +2344,8 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       const legendFont={size:legendSize,family:fontFamily};
       // HTML 태그 기반 fallback (weight 미지원 버전 대응)
       const wrapB=(s)=>tBold?`<b>${s}</b>`:s;
-      const yTitleClean=k=>dupName[k]||labels[k]||VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만) — 바꾼 이름이 먼저
+      const unitOf=k=>(/\[[^\]]*\]\s*$/.exec(VL[k]||'')||[''])[0];
+      const yTitleClean=k=>yName==='raw'?(unitOf(k)?`${k} ${unitOf(k)}`:k):(dupName[k]||labels[k]||VL[k]||k);  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만) — 바꾼 이름이 먼저
       const xTitle=(labels[VW_TIME_LABEL]||'Time [min]')+(phase==='dry'?' — 건조 시작 = 0':'');
       const lo={grid:{rows:actR,columns:actC,pattern:'independent',xgap:xGap,ygap:yGap},height:totalH,width:finalW,margin:{t:30,b:50,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',font:{family:fontFamily,color:'#353D49',size:tickSize},showlegend:true,legend:{orientation:'h',y:1+12/Math.max(100,totalH-80),yanchor:'bottom',x:.5,xanchor:'center',font:legendFont},hovermode:'x unified',dragmode:dragMode==='pan'?'pan':'zoom',shapes};
       const yRangeFor=k=>{
@@ -2364,6 +2395,10 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           else setLabRef.current?.(VW_TIME_LABEL,txt.replace(/\s*—\s*건조 시작 = 0\s*$/,''));
           setTitleTick(t=>t+1)}};
         gd.on('plotly_relayout',relayoutRef.current);
+        if(!gd.__vwTitleClick){gd.__vwTitleClick=1;gd.addEventListener('click',e=>{
+          const g=e.target?.closest?.('g[class*="title"]');
+          const m=g&&/(?:^|\s)g-([xy])(\d*)title(?:\s|$)/.exec(g.getAttribute('class')||'');if(!m)return;
+          e.stopPropagation();e.preventDefault();titleClickRef.current?.(m[1],m[2]?+m[2]:1,g)},true)}
         if(!gd.__vwNameEdit){gd.__vwNameEdit=1;gd.addEventListener('focusin',e=>{const el=e.target;
           if(!el?.classList?.contains('plugin-editable')||!/<[^>]*>/.test(el.textContent))return;
           el.textContent=el.textContent.replace(/<[^>]*>/g,'');
@@ -2371,7 +2406,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       }
       else setErr('표시할 데이터 없음');
     }catch(e){console.error('VwChart:',e);setErr('렌더링 오류: '+e.message)}
-  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick,dupName]);
+  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick,dupName,yName]);
 
   // 구간 통계
   const zoneStats=useMemo(()=>zones.map(z=>{
@@ -2525,7 +2560,14 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           <button className="bt bs" onClick={addPlot} style={{fontSize:9,padding:'2px 6px'}}>+ 변수</button>
         </div>
       </div>
-      <div className="vw-name-hint" style={{fontSize:9,color:'var(--tx3)',marginBottom:4}}>✏️ 또는 그래프의 축 이름을 눌러 이름 바꾸기 (Enter = 저장, 비우면 원래 이름)</div>
+      <div className="vw-yname" style={{display:'flex',alignItems:'center',gap:3,marginBottom:4}}>
+        <span style={{fontSize:9,color:'var(--tx3)',marginRight:2}}>y축 이름</span>
+        {[['label','변경 이름','바꾼 이름 (없으면 기본 한글 이름)'],['raw','원본 변수명','파일의 열 이름 그대로 (+ 단위)']].map(([v,lb,tt])=>
+          <button key={v} className={`bt bs ${yName===v?'on':''}`} onClick={()=>setYName(v)} title={tt} style={{fontSize:9,padding:'2px 8px'}}>{lb}</button>)}
+      </div>
+      <div className="vw-name-hint" style={{fontSize:9,color:'var(--tx3)',marginBottom:4}}>{yName==='raw'
+        ?'y축에 원본 변수명 표시 중 — 이름 바꾸기는 ✏️ (변경 이름으로 보면 그래프에 나옴)'
+        :'✏️ 또는 그래프의 축 이름을 눌러 이름 바꾸기 (Enter = 저장, 비우면 원래 이름)'}</div>
       <div style={{maxHeight:'28vh',overflowY:'auto'}}>
       {tab.plots.slice(0,tab.rows*tab.cols).map((k,i)=>{const yr=tab.yranges?.[k];const hasR=yr&&((yr[0]!=null&&yr[0]!=='')||(yr[1]!=null&&yr[1]!==''));
         return(<div key={i} style={{padding:'4px 2px',borderBottom:'1px solid var(--bd)'}}>
@@ -2574,7 +2616,15 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
   {/* ═══════════════════ 우측 메인 영역 ═══════════════════ */}
   <div style={{minWidth:0,paddingLeft:4}}>
     {err&&<div style={{padding:10,margin:'0 0 6px',background:'rgba(180,35,24,.1)',border:'1px solid rgba(180,35,24,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{err}</div>}
-    {tab.plots.length>0?<div ref={containerRef} className="cd" style={{overflowX:'auto',padding:4}}><div ref={ref}/></div>
+    {tab.plots.length>0?<div ref={containerRef} className={`cd vw-chart${yName==='raw'?' vw-raw':''}`} style={{overflowX:'auto',padding:4,position:'relative'}}><div ref={ref}/>
+      {axEdit&&<div className="vw-ax-edit" onMouseDown={e=>e.stopPropagation()} style={{position:'absolute',left:axEdit.left,top:axEdit.top,width:axEdit.w,zIndex:30,background:'#fff',border:'1px solid var(--accent)',borderRadius:6,boxShadow:'0 6px 18px rgba(21,26,33,.16)',padding:'5px 6px'}}>
+        <input autoFocus value={axEdit.v} onFocus={e=>e.target.select()} placeholder={axEdit.k===VW_TIME_LABEL?'Time [min]':(VL[axEdit.k]||axEdit.k)}
+          onChange={e=>setAxEdit({...axEdit,v:e.target.value})} onBlur={commitAx}
+          onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();commitAx()}else if(e.key==='Escape'){axCancelRef.current=true;setAxEdit(null)}}}
+          style={{width:'100%',boxSizing:'border-box',fontSize:12,padding:'4px 6px',whiteSpace:'nowrap'}}/>
+        <div style={{fontSize:9,color:'var(--tx3)',marginTop:3,whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'}}>Enter 저장 · Esc 취소 · 비우면 원래 이름{axEdit.k!==VW_TIME_LABEL?` · ${axEdit.k}`:''}</div>
+      </div>}
+    </div>
     :<div className="cd"><div className="it" style={{padding:20,textAlign:'center'}}>좌측에서 변수를 추가하세요.</div></div>}
 
     {/* 구간 */}
