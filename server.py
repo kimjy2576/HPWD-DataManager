@@ -1244,6 +1244,118 @@ def save_viewer_labels(req: dict):
     return {"saved": len(labels)}
 
 
+@app.get("/api/viewer-cuts")
+def get_viewer_cuts():
+    """Visualization 케이스 끝 자르기 {케이스(결과 파일 앞부분): 끝 [분, 처음 = 0]} — 서버에 하나 (다른 PC 에서도 같음).
+    자동 건조 끝(SubProcess)이 제대로 안 잘린 실험을 손으로 자름 — 파일은 그대로, 보기(모든 그래프 탭)에만."""
+    import json, math
+    p = BASE_DIR / "config" / "viewer_cuts.json"
+    try:
+        d = json.loads(p.read_text("utf-8")) if p.exists() else {}
+    except Exception:
+        d = {}
+    src = d.get("cuts", {}) if isinstance(d, dict) else {}
+    out = {}
+    for k, v in (src if isinstance(src, dict) else {}).items():
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(f) and f >= 0:
+            out[str(k)] = f
+    return {"cuts": out}
+
+
+@app.post("/api/viewer-cuts")
+def save_viewer_cuts(req: dict):
+    """끝 자르기 전체 저장 (없는 케이스 = 자동 끝)."""
+    import json, math
+    src = req.get("cuts") if isinstance(req, dict) else None
+    cuts = {}
+    for k, v in (src if isinstance(src, dict) else {}).items():
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(f) and f >= 0 and str(k).strip():
+            cuts[str(k)[:300]] = round(f, 4)
+    p = BASE_DIR / "config" / "viewer_cuts.json"
+    p.write_text(json.dumps({"cuts": cuts, "timestamp": pd.Timestamp.now().isoformat()}, ensure_ascii=False, indent=1), "utf-8")
+    return {"saved": len(cuts)}
+
+
+class CutEndReq(BaseModel):
+    files: list = []
+    end_min: float
+
+
+@app.post("/api/results/cut-end")
+def cut_result_files(req: CutEndReq):
+    """결과 파일(merged · calc · formula CSV)을 처음부터 end_min 분까지만 남기고 뒤를 자름.
+    시간 = 파일의 Time_min(없으면 Time_sec/60) − 첫 행. end_min 을 처음 넘는 행부터 끝까지 버림 (Visualization 의 자르기와 같은 기준).
+    줄 내용은 그대로 둠 (숫자 표기·인코딩 안 바뀜). 원래 파일은 results/_backup/<시각>/ 에 보관."""
+    import math, shutil
+    end = float(req.end_min)
+    if not math.isfinite(end) or end < 0:
+        raise HTTPException(400, "끝 시간이 잘못됨")
+    stamp = pd.Timestamp.now().strftime("%Y%m%d-%H%M%S")
+    out = []
+    for fn in (req.files or []):
+        p = _res_find(str(fn))
+        if p is None:
+            out.append({"file": fn, "error": "파일 없음"})
+            continue
+        if p.suffix.lower() != ".csv":
+            out.append({"file": fn, "skipped": "CSV 아님"})
+            continue
+        raw = p.read_bytes()
+        enc = "utf-8-sig" if raw.startswith(b"\xef\xbb\xbf") else "utf-8"
+        try:
+            text = raw.decode(enc)
+        except UnicodeDecodeError:
+            enc = "cp949"
+            text = raw.decode(enc)
+        lines = text.splitlines(keepends=True)
+        if len(lines) < 2:
+            out.append({"file": fn, "skipped": "행 없음"})
+            continue
+        head = next(csv.reader([lines[0]]))
+        if "Time_min" in head:
+            ti, sc = head.index("Time_min"), 1.0
+        elif "Time_sec" in head:
+            ti, sc = head.index("Time_sec"), 1 / 60
+        else:
+            out.append({"file": fn, "skipped": "시간 열(Time_min · Time_sec) 없음"})
+            continue
+        t0, cut_at = None, None
+        for i, ln in enumerate(lines[1:], start=1):
+            try:
+                t = float(next(csv.reader([ln]))[ti]) * sc
+            except (ValueError, IndexError, StopIteration):
+                continue
+            if not math.isfinite(t):
+                continue
+            if t0 is None:
+                t0 = t
+            elif t - t0 > end + 1e-9:
+                cut_at = i
+                break
+        rows = sum(1 for ln in lines[1:] if ln.strip())
+        if cut_at is None:
+            out.append({"file": fn, "rows": rows, "removed": 0})
+            continue
+        removed = sum(1 for ln in lines[cut_at:] if ln.strip())
+        rel = p.parent.relative_to(RESULT_DIR)
+        bdir = RESULT_DIR / "_backup" / stamp / rel
+        bdir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(p, bdir / p.name)
+        p.write_bytes("".join(lines[:cut_at]).encode(enc))
+        out.append({"file": fn, "rows": rows, "removed": removed,
+                    "backup": (Path("_backup") / stamp / rel / p.name).as_posix()})
+        print(f"  [자르기] {p.name}: {end:g}분 뒤 {removed:,}행 버림 (원래 파일 → results/_backup/{stamp}/)")
+    return {"results": out, "end_min": end}
+
+
 @app.get("/api/validate-refrigerant/{name}")
 def validate_ref(name: str, backend: str = "HEOS"):
     """냉매명이 CoolProp/REFPROP에서 유효한지 검증."""

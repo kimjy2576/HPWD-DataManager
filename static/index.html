@@ -54,6 +54,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--tx);font-size:13px
 /* 개별선도: 축 이름을 누르면 이름 고치기 (원본 변수명 표시 중엔 y 축은 안 고침) */
 .vw-chart g[class*="title"] text{cursor:text}
 .vw-chart.vw-raw g[class^="g-y"][class$="title"] text{cursor:default}
+.vw-chart.vw-picking .draglayer .drag{cursor:crosshair!important}
 .bp,.bg{background:var(--accent);border-color:var(--accent);color:#fff}.bp:hover,.bg:hover{background:var(--accent2);border-color:var(--accent2)}
 .bp:disabled,.bg:disabled{background:var(--accent);border-color:var(--accent)}
 .bs{padding:4px 10px;font-size:12px;border-radius:5px}
@@ -1387,6 +1388,15 @@ const vwApplyPhase=(c,ph,dry,end)=>{
     out[k]=b}
   return{...c,data:out,rows:Math.max(0,e-s),phase:ph,phaseRange:[s,e]};
 };
+// 숫자 칸 값 → 숫자 (비었거나 숫자가 아니면 null)
+const vwNum=v=>v===''||v==null||!isFinite(+v)?null:+v;
+// 그래프들의 x(시간) 처음·끝
+const vwXExt=trs=>{let a=Infinity,b=-Infinity;for(const t of trs){for(const v of t.x||[]){if(v==null||!isFinite(v))continue;if(v<a)a=v;if(v>b)b=v}}return isFinite(a)?[a,b]:null};
+// 시간 범위 [lo, hi] 안의 y 최소·최대 (+5% 여유) — 시간 범위를 정하면 y 축도 그 안의 값에 맞춤
+const vwFitY=(trs,lo,hi)=>{let a=Infinity,b=-Infinity;
+  for(const t of trs){const x=t.x||[],y=t.y||[];for(let i=0;i<y.length;i++){const v=y[i],tx=x[i];
+    if(v==null||!isFinite(v)||tx==null||tx<lo||tx>hi)continue;if(v<a)a=v;if(v>b)b=v}}
+  if(!isFinite(a))return null;const pd=(b-a)*.05||Math.abs(a)*.05||1;return[a-pd,b+pd]};
 // 압축기 토출 온도의 다른 이름 — 지금 T_Comp_Out, AMS 원래 이름 Heatpump_CompTemp, 예전 이름 T_Comp_Body.
 // 케이스에 그 이름이 없으면 다른 이름의 값을 그림 (예전 파일 · 예전에 저장한 그래프 설정)
 const VW_SAME={T_Comp_Out:['Heatpump_CompTemp','T_Comp_Body'],Heatpump_CompTemp:['T_Comp_Out','T_Comp_Body'],T_Comp_Body:['T_Comp_Out','Heatpump_CompTemp']};
@@ -1541,8 +1551,41 @@ const minHz=+(cfg?.filtering?.min_hz??10)||10;
 const endVals=useMemo(()=>vwEndVals(cfg?.filtering?.dry_end_subprocess??[6]),[cfg?.filtering?.dry_end_subprocess]);
 const dryOf=useMemo(()=>Object.fromEntries(cases.map(c=>[c.name,vwDryStart(c.data,minHz)])),[cases,minHz]);
 const dryEndOf=useMemo(()=>Object.fromEntries(cases.map(c=>[c.name,vwDryEnd(c.data,dryOf[c.name],endVals)])),[cases,dryOf,endVals]);
-const viewCases=useMemo(()=>{const m=cases.map(c=>vwApplyPhase(c,phase,dryOf[c.name],dryEndOf[c.name]));
-  return m.every((x,i)=>x===cases[i])?cases:m},[cases,phase,dryOf,dryEndOf]);
+// 끝 자르기 — 실험 끝이 제대로 안 잘린 케이스를 손으로: {케이스 키(결과 파일 앞부분): 끝 [분, 처음 = 0]} 서버에 하나.
+//   있으면 자동 건조 끝(SubProcess) 대신 그 시각까지 (모든 그래프 탭). 파일은 그대로 — '파일에도 적용' 으로 실제로 자를 수 있음
+const[cuts,setCuts]=useState({});
+useEffect(()=>{fetch(`${API}/api/viewer-cuts`).then(r=>r.json()).then(d=>setCuts(d.cuts||{})).catch(()=>{})},[]);
+const saveCuts=n=>{setCuts(n);fetch(`${API}/api/viewer-cuts`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cuts:n})}).catch(()=>{})};
+const cutKey=c=>c?.files?.[0]?vwBase(c.files[0]):c?.name;
+const setCut=(c,v)=>{const k=cutKey(c);if(!k)return;const n={...cuts};if(v==null)delete n[k];else n[k]=+(+v).toFixed(4);saveCuts(n)};
+const[cutEdit,setCutEdit]=useState(null);   // {name, v} — 케이스 줄 아래 자르기 칸
+const[pickCut,setPickCut]=useState(null);   // 그래프에서 끝을 고르는 중인 케이스 (그동안 그 케이스는 끝까지 보여 줌)
+useEffect(()=>{if(!pickCut)return;const h=e=>{if(e.key==='Escape')setPickCut(null)};window.addEventListener('keydown',h);return()=>window.removeEventListener('keydown',h)},[pickCut]);
+const cutOf=useMemo(()=>Object.fromEntries(cases.map(c=>{const v=cuts[cutKey(c)];if(v==null)return[c.name,null];
+  const D=c.data||{},n=Math.max(0,...Object.values(D).map(a=>Array.isArray(a)?a.length:0));
+  let idx=n;for(let i=0;i<n;i++){const t=vwRelMin(D,i);if(t!=null&&t>v+1e-9){idx=i;break}}
+  return[c.name,{idx,min:v,manual:true}]})),[cases,cuts]);
+const viewCases=useMemo(()=>{const m=cases.map(c=>vwApplyPhase(c,phase,dryOf[c.name],pickCut===c.name?null:(cutOf[c.name]||dryEndOf[c.name])));
+  return m.every((x,i)=>x===cases[i])?cases:m},[cases,phase,dryOf,dryEndOf,cutOf,pickCut]);
+const pickTime=pickCut?(x=>{const c=cases.find(cc=>cc.name===pickCut);if(!c)return;
+  const off=phase==='dry'&&dryOf[c.name]?dryOf[c.name].min:0;   // '건조만' 보기: 그래프 시간 + 건조 시작 = 처음 기준
+  const v=+Math.max(0,x+off).toFixed(2);setCut(c,v);setCutEdit({name:c.name,v:String(v)});setPickCut(null)}):null;
+const cutFiles=async c=>{const v=cuts[cutKey(c)];if(v==null)return;
+  const fl=(c.files||[]).filter(f=>/\.csv$/i.test(f));
+  if(!fl.length){alert('자를 CSV 파일이 없습니다');return}
+  if(!confirm(`"${c.label||c.name}" 의 결과 파일 ${fl.length}개에서 ${v}분 뒤의 행을 지웁니다.\n\n${fl.join('\n')}\n\n원래 파일은 results/_backup/ 에 보관합니다. 계속할까요?`))return;
+  try{const r=await fetch(`${API}/api/results/cut-end`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({files:fl,end_min:v})});
+    const d=await r.json();if(!r.ok)throw new Error(d.detail||r.status);
+    const res=d.results||[],bk=res.find(x=>x.backup);
+    alert(`✂ 파일 자르기 (${v}분)\n\n`+res.map(x=>`· ${x.file}: ${x.error||x.skipped||(x.removed?`${x.removed.toLocaleString()}행 지움`:'자를 행 없음')}`).join('\n')
+      +(bk?`\n\n원래 파일: results/${bk.backup.split('/').slice(0,2).join('/')}/`:''))}
+  catch(e){alert('파일 자르기 실패: '+e.message)}};
+// 전체 그래프 시간 범위 [분, 지금 보기 기준] — 비우면 그쪽은 데이터 끝까지. 개별선도 모든 그래프 · Envelope 시간 그래프 (이 브라우저에 기억 · 슬롯에도)
+const[tRange,setTRange]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('vw_trange')||'null');if(v&&typeof v==='object')return{lo:v.lo??'',hi:v.hi??''}}catch{}return{lo:'',hi:''}});
+useEffect(()=>{try{localStorage.setItem('vw_trange',JSON.stringify(tRange))}catch{}},[tRange]);
+const[tDraft,setTDraft]=useState(tRange);useEffect(()=>setTDraft(tRange),[tRange]);
+const tCommit=()=>{if(tDraft.lo!==tRange.lo||tDraft.hi!==tRange.hi)setTRange({lo:tDraft.lo,hi:tDraft.hi})};
+const tBad=vwNum(tRange.lo)!=null&&vwNum(tRange.hi)!=null&&vwNum(tRange.hi)<=vwNum(tRange.lo);
 const[caseVis,setCaseVis]=useState({});
 const[caseColors,setCaseColors]=useState({}); // {caseName: '#hex'}
 const[loading,setLoading]=useState(false);
@@ -1969,6 +2012,7 @@ return(<div>
       if(!d)return;
       const m=new Map((d.renamed||[]).map(r=>[r.old,r.new]));
       setSelFiles(p=>new Set([...p].map(n=>m.get(n)||n)));
+      {const n={...cuts};let ch=false;for(const[o,nw] of m){const ob=vwBase(o),nb=vwBase(nw);if(ob!==nb&&n[ob]!=null){n[nb]=n[ob];delete n[ob];ch=true}}if(ch)saveCuts(n)}
       setRenameDlg(null);
       const bad=(d.copies||[]).filter(c=>c.status!=='변경');
       if(alsoSrc&&bad.length)alert('results 의 파일 이름은 바꿨습니다.\n원본 케이스 폴더 사본 중 바꾸지 못한 것:\n\n'+bad.map(c=>`· ${c.file}: ${c.status}\n  (${c.dir})`).join('\n'));
@@ -2002,11 +2046,22 @@ return(<div>
       <span style={{fontSize:10,color:'var(--tx3)'}}>{(phase==='dry'?'건조만 — 케이스마다 건조 시작 = 0분 (전력량 E_*·누적 응축수도 건조 시작부터)'
         :phase==='wash'?'세탁만 — 처음 = 0분, 건조 시작 전까지':'세탁+건조 — 처음(세탁 시작) = 0분')
         +(phase!=='wash'&&endVals.length?` · SubProcess ${endVals.join('/')} 부터는 건조 끝이라 안 보임`:'')}</span>
+      <span className="vw-trange" title="모든 그래프(개별선도 · Envelope 시간 그래프)의 시간 범위 — 지금 보기(구간) 기준 분. 비우면 그쪽은 데이터 끝까지. Enter 로 적용"
+        style={{display:'flex',alignItems:'center',gap:4,fontSize:12}}>
+        <span style={{fontSize:11,fontWeight:500,color:'var(--tx2)'}}>시간</span>
+        {[['lo','처음'],['hi','끝']].map(([k,ph],j)=><React.Fragment key={k}>{j?<span style={{color:'var(--tx3)'}}>~</span>:null}
+          <input className={`vw-t${k}`} type="number" step="any" value={tDraft[k]} placeholder={ph} onChange={e=>setTDraft({...tDraft,[k]:e.target.value})}
+            onBlur={tCommit} onKeyDown={e=>{if(e.key==='Enter')tCommit();else if(e.key==='Escape')setTDraft(tRange)}}
+            style={{width:66,fontSize:11,padding:'2px 5px',borderColor:tBad?'var(--red)':undefined}}/></React.Fragment>)}
+        <span style={{fontSize:11,color:'var(--tx3)'}}>분</span>
+        {(tRange.lo!==''||tRange.hi!=='')&&<button className="bt bs" onClick={()=>setTRange({lo:'',hi:''})} title="시간 범위 지우기 (전체)" style={{fontSize:9,padding:'2px 6px'}}>전체</button>}
+        {tBad&&<span style={{fontSize:10,color:'var(--red)'}}>끝이 처음보다 커야 함</span>}
+      </span>
     </div>
     <div style={{maxHeight:160,overflowY:'auto'}}>
     {cases.map((c,i)=>{const col=caseColors[c.name]||vwColor(i);
       const moveCase=(from,to)=>{if(to<0||to>=cases.length)return;setCases(prev=>{const a=[...prev];[a[from],a[to]]=[a[to],a[from]];return a})};
-      return(<div key={c.name} style={{display:'flex',alignItems:'center',gap:4,padding:'3px 6px',borderBottom:'1px solid var(--bd)'}}>
+      return(<React.Fragment key={c.name}><div style={{display:'flex',alignItems:'center',gap:4,padding:'3px 6px',borderBottom:'1px solid var(--bd)'}}>
         <div style={{display:'flex',flexDirection:'column',gap:0}}>
           <button onClick={()=>moveCase(i,i-1)} disabled={i===0} style={{fontSize:6,lineHeight:'8px',padding:'0 2px',border:0,background:0,color:i===0?'var(--bd2)':'var(--tx3)',cursor:i===0?'default':'pointer'}}>▲</button>
           <button onClick={()=>moveCase(i,i+1)} disabled={i===cases.length-1} style={{fontSize:6,lineHeight:'8px',padding:'0 2px',border:0,background:0,color:i===cases.length-1?'var(--bd2)':'var(--tx3)',cursor:i===cases.length-1?'default':'pointer'}}>▼</button>
@@ -2014,32 +2069,59 @@ return(<div>
         <input type="color" value={col} onChange={e=>setCaseColors(p=>({...p,[c.name]:e.target.value}))} title="색상 변경" style={{width:18,height:18,padding:0,border:'1px solid var(--bd2)',borderRadius:3,cursor:'pointer'}}/>
         <button style={{flex:1,display:'flex',alignItems:'center',gap:5,padding:'2px 8px',border:'1px solid var(--bd2)',borderRadius:4,background:caseVis[c.name]?'var(--bg3)':'transparent',opacity:caseVis[c.name]?1:.3,cursor:'pointer',fontFamily:'var(--mono)',fontSize:11,color:'var(--tx)',textAlign:'left'}} onClick={()=>setCaseVis(p=>({...p,[c.name]:!p[c.name]}))}>
           <span style={{width:8,height:8,borderRadius:'50%',background:col,flexShrink:0}}/><span style={{overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{c.label||c.name}</span>
-          {(()=>{const d=dryOf[c.name],de=dryEndOf[c.name],vc=viewCases.find(v=>v.name===c.name);
+          {(()=>{const d=dryOf[c.name],de=cutOf[c.name]||dryEndOf[c.name],vc=viewCases.find(v=>v.name===c.name);
             const empty=vc&&vc.rows===0,D=c.data||{};
             const nAll=Math.max(0,...Object.values(D).map(a=>Array.isArray(a)?a.length:0));
             const lastMin=nAll?vwRelMin(D,nAll-1):null,endMin=de?de.min:lastMin,f=v=>v==null?'?':v.toFixed(1);
             const tip=[d?`건조 시작: ${d.how} 인 첫 시점 (${d.col})`:'건조 시작: 압축기·건조 모션 값이 없어 알 수 없음 — 세탁/건조를 나눌 수 없음',
-              de?`건조 끝: SubProcess = ${de.val} 이 된 때 (${f(de.min)}분) — 그 뒤 ${f(lastMin!=null&&de.min!=null?lastMin-de.min:null)}분은 안 보임`
+              de?.manual?`끝: ✂ 손으로 자름 ${f(de.min)}분 (자동 끝 대신) — 그 뒤 ${f(lastMin!=null&&lastMin>de.min?lastMin-de.min:0)}분은 안 보임`
+              :de?`건조 끝: SubProcess = ${de.val} 이 된 때 (${f(de.min)}분) — 그 뒤 ${f(lastMin!=null&&de.min!=null?lastMin-de.min:null)}분은 안 보임`
                 :!Array.isArray(D.SubProcess)?'건조 끝: SubProcess 열 없음 → 끝까지 표시'
                 :`건조 끝: SubProcess ${endVals.join(', ')||'(설정 비어 있음)'} 인 행 없음 — Merge 에서 이미 잘렸거나 그 단계 없이 끝남 → 끝까지 표시`,
               ...(vwSubSteps(D)?[`SubProcess 순서: ${vwSubSteps(D)}  (건조 끝 값은 Setting → 후처리 필터)`]:[])].join('\n');
             return<span title={tip}
               style={{marginLeft:'auto',flexShrink:0,fontSize:10,fontFamily:'var(--font)',color:empty?'#b45309':'var(--tx3)'}}>
               {empty?(phase==='wash'?'세탁 구간 없음':'건조 구간 없음')
-                :d?`건조 ${f(d.min)}~${f(endMin)}분`
-                :de?`건조 시작 모름 · 끝 ${f(de.min)}분`:'건조 시작 모름 → 전체'}</span>})()}
+                :d?`건조 ${f(d.min)}~${f(endMin!=null&&lastMin!=null?Math.min(endMin,lastMin):(endMin??lastMin))}분${de?.manual?' ✂':''}`
+                :de?`건조 시작 모름 · 끝 ${f(de.min)}분${de.manual?' ✂':''}`:'건조 시작 모름 → 전체'}</span>})()}
         </button>
+        {(()=>{const cu=cutOf[c.name];return<button className="vw-cut-btn" onClick={()=>{setPickCut(null);setCutEdit(cutEdit?.name===c.name?null:{name:c.name,v:cu?String(cu.min):''})}}
+          title={cu?`끝 자르기: ${cu.min}분 (손으로) — 누르면 고치기`:'끝 자르기 — 실험 끝이 제대로 안 잘렸을 때 이 시각 뒤를 안 보이게 (파일에도 적용 가능)'}
+          style={{padding:'2px 4px',border:'1px solid '+(cu?'var(--accent)':'var(--bd2)'),borderRadius:3,background:cu?'var(--accent-soft)':'var(--bg3)',color:cu?'var(--accent-ink)':'var(--tx3)',cursor:'pointer',fontSize:9}}>✂</button>})()}
         <button onClick={()=>{const n=prompt('케이스 이름:',c.label||c.name);if(n)setCases(prev=>prev.map(cc=>cc.name===c.name?{...cc,label:n}:cc))}} title="이름 변경" style={{padding:'2px 4px',border:'1px solid var(--bd2)',borderRadius:3,background:'var(--bg3)',color:'var(--tx3)',cursor:'pointer',fontSize:9}}>✏️</button>
         <button onClick={()=>{if(cases.length<=1){alert('최소 1개 케이스 필요');return}if(!confirm(`"${c.label||c.name}" 삭제?`))return;setCases(prev=>prev.filter(cc=>cc.name!==c.name));setCaseVis(p=>{const n={...p};delete n[c.name];return n})}} title="삭제" style={{padding:'2px 4px',border:'1px solid var(--bd2)',borderRadius:3,background:'var(--bg3)',color:'var(--red)',cursor:'pointer',fontSize:9}}>×</button>
-      </div>)})}
+      </div>
+      {cutEdit?.name===c.name&&(()=>{const D=c.data||{},nAll=Math.max(0,...Object.values(D).map(a=>Array.isArray(a)?a.length:0));
+        const lastMin=nAll?vwRelMin(D,nAll-1):null,au=dryEndOf[c.name],cu=cutOf[c.name],d=dryOf[c.name],f=v=>v==null?'?':(+v).toFixed(1);
+        const apply=()=>{const v=vwNum(cutEdit.v);setCut(c,v==null||v<0?null:v)};
+        return<div className="vw-cut-row" style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap',padding:'6px 8px 8px 30px',borderBottom:'1px solid var(--bd)',background:'var(--bg)',fontSize:11}}>
+          <span style={{color:'var(--tx2)',fontWeight:500}}>✂ 끝</span>
+          <input className="vw-cut-in" type="number" step="any" min="0" autoFocus value={cutEdit.v} placeholder={f(au?au.min:lastMin)}
+            onChange={e=>setCutEdit({...cutEdit,v:e.target.value})} onKeyDown={e=>{if(e.key==='Enter')apply();else if(e.key==='Escape')setCutEdit(null)}}
+            style={{width:74,fontSize:11,padding:'2px 5px'}}/>
+          <span style={{color:'var(--tx3)'}}>분 (처음 = 0분)</span>
+          <button className="bt bs" onClick={apply} style={{fontSize:10,padding:'2px 8px'}}>적용</button>
+          <button className={`bt bs ${pickCut===c.name?'on':''}`} onClick={()=>{setPickCut(pickCut===c.name?null:c.name);setSub('chart')}}
+            title="개별선도 그래프에서 끝으로 할 시각을 누름 (고르는 동안 이 케이스는 끝까지 보여 줌)" style={{fontSize:10,padding:'2px 8px'}}>그래프에서 고르기</button>
+          {cu&&<button className="bt bs" onClick={()=>{setCut(c,null);setCutEdit({name:c.name,v:''})}} title="손으로 자른 것 지우기 → 자동 끝(SubProcess)" style={{fontSize:10,padding:'2px 8px'}}>↺ 자동 끝으로</button>}
+          {cu&&<button className="bt bs" onClick={()=>cutFiles(c)} title="결과 파일(merged · calc)에서도 이 시각 뒤의 행을 지움 — 원래 파일은 results/_backup/ 에 보관" style={{fontSize:10,padding:'2px 8px'}}>파일에도 적용…</button>}
+          <span style={{flexBasis:'100%',fontSize:10,color:'var(--tx3)',lineHeight:1.5}}>
+            {`데이터 끝 ${f(lastMin)}분 · 자동 끝 ${au?`${f(au.min)}분 (SubProcess ${au.val})`:'없음 (끝까지)'}`}
+            {cu?` · 지금 ✂ ${f(cu.min)}분 — 이 시각 뒤는 모든 그래프에서 안 보임 (파일은 그대로)`:' · 시각을 넣고 적용 → 그 뒤는 모든 그래프에서 안 보임 (파일은 그대로)'}
+            {phase==='dry'&&d?` · '건조만' 보기의 그래프 시간 + ${f(d.min)}분 = 처음 기준`:''}</span>
+        </div>})()}
+      </React.Fragment>)})}
     </div>
   </div>
 
+  {pickCut&&<div className="vw-pick-banner" style={{display:'flex',alignItems:'center',gap:8,padding:'7px 12px',margin:'0 0 8px',border:'1px solid var(--accent)',background:'var(--accent-soft)',color:'var(--accent-ink)',borderRadius:8,fontSize:12}}>
+    <span>✂ <b>{cases.find(c=>c.name===pickCut)?.label||pickCut}</b> — 끝으로 할 시각을 아래 개별선도 그래프에서 누르세요 (고르는 동안 이 케이스는 끝까지 보여 줌)</span>
+    <span style={{flex:1}}/><button className="bt bs" onClick={()=>setPickCut(null)} style={{fontSize:10}}>취소 (Esc)</button></div>}
   <ErrorBound>
-  <div style={{display:sub==='chart'?'block':'none'}}><VwChart vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} labels={vwLabels} setVarLabel={setVarLabel} clearLabels={()=>saveLabels({})} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
+  <div style={{display:sub==='chart'?'block':'none'}}><VwChart tRange={tRange} setTRange={setTRange} onPickTime={pickTime} vwRef={vwChartRef} vwDefault={vwDefault} setVwDefault={setVwDefault} labels={vwLabels} setVarLabel={setVarLabel} clearLabels={()=>saveLabels({})} modeReq={modeReq} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} setDragMode={setDragMode} xGap={xGap} setXGap={setXGap} yGap={yGap} setYGap={setYGap} phase={phase}/></div>
   <div style={{display:sub==='psych'?'block':'none'}}><VwPsych cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode}/></div>
   <div style={{display:sub==='ph'?'block':'none'}}><VwPh cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} setLw={setLw} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW} dragMode={dragMode} cfg={cfg}/></div>
-  <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} dragMode={dragMode} cfg={cfg}/></div>
+  <div style={{display:sub==='env'?'block':'none'}}><VwEnv active={sub==='env'} tRange={tRange} cases={viewCases} caseVis={caseVis} caseColors={caseColors} lw={lw} chartH={chartH} setChartH={setChartH} dragMode={dragMode} cfg={cfg}/></div>
   <div style={{display:sub==='perf'?'block':'none'}}><VwPerf labels={vwLabels} cases={viewCases} caseVis={caseVis} caseColors={caseColors} chartH={chartH} setChartH={setChartH} chartW={chartW} setChartW={setChartW}/></div>
   </ErrorBound>
   </>}
@@ -2121,7 +2203,7 @@ const VW_NO_LABELS={};          // 바꾼 변수 이름이 없을 때 (고정 �
 const VW_TIME_LABEL='@time';   // 바꾼 이름 표에서 x 축(시간) 제목 자리 — Time_min 변수 이름과 따로
 
 // ═══ Viewer: 라인차트 ═══
-function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,clearLabels,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
+function VwChart({tRange,setTRange,onPickTime,vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,clearLabels,modeReq,cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChartW,dragMode,setDragMode,xGap,setXGap,yGap,setYGap,phase}){
   // 변수명 모드: 자동 / 표준(Calc) / 원본(Merge)
   const[vmode,setVmode]=useState(()=>{try{return localStorage.getItem('vwc_mode')||'auto'}catch{return'auto'}});
   useEffect(()=>{try{localStorage.setItem('vwc_mode',vmode)}catch{}},[vmode]);
@@ -2213,7 +2295,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
 
   const tab=tabs[tabIdx]||tabs[0];
   // 슬롯에 넣는 것 = 그래프(탭·변수·Y축 범위·글꼴) + 스타일(선 두께·크기·간격·드래그) + 스무딩
-  const slotData=()=>({version:2,type:'viewer_default',mode,lw,xGap,yGap,chartH,chartW,dragMode,tabIdx,smOn,smM,smW,yName,
+  const slotData=()=>({version:2,type:'viewer_default',mode,lw,xGap,yGap,chartH,chartW,dragMode,tabIdx,smOn,smM,smW,yName,tRange,
     tabs:tabs.map(x=>({name:x.name,rows:x.rows,cols:x.cols,plots:x.plots,yranges:x.yranges||{},fontFamily:x.fontFamily,
       titleFontSize:x.titleFontSize,tickFontSize:x.tickFontSize,legendFontSize:x.legendFontSize,titleBold:x.titleBold}))});
   const applySlot=d=>{if(!d)return;
@@ -2221,6 +2303,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
     if(d.chartH!=null)setChartH(d.chartH);if(d.chartW!=null)setChartW(d.chartW);if(d.dragMode!=null)setDragMode(d.dragMode);
     if(d.smOn!=null)setSmOn(d.smOn);if(d.smM)setSmM(d.smM);if(d.smW)setSmW(d.smW);
     if(d.yName)setYName(d.yName==='raw'?'raw':'label');
+    if(d.tRange&&typeof d.tRange==='object')setTRange?.({lo:d.tRange.lo??'',hi:d.tRange.hi??''});
     if(Array.isArray(d.tabs)&&d.tabs.length){
       setTabs(d.tabs.map((t,i)=>({...t,yranges:t.yranges||{},plots:Array.isArray(t.plots)?t.plots:[],id:Date.now()+i})));
       setTabIdx(Math.max(0,Math.min(+d.tabIdx||0,d.tabs.length-1)))}};
@@ -2255,6 +2338,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
   const ref=useRef(null);
   const lastFontRef=useRef('');  // 폰트 변경 감지 (purge 트리거)
   const plotsRef=useRef([]),relayoutRef=useRef(null),setLabRef=useRef(null);setLabRef.current=setVarLabel;
+  const clickRef=useRef(null),pickRef=useRef(null);pickRef.current=onPickTime;   // 끝 자르기: 그래프에서 시각 고르기
   const[nameEdit,setNameEdit]=useState(null);   // 왼쪽 목록에서 이름 고치는 중 {k, v}
   const[titleTick,setTitleTick]=useState(0);     // 그래프에서 축 이름을 고친 뒤 다시 그리기
   // y축 이름: 'label' = 변경 이름(바꾼 이름 → 기본 한글 이름) · 'raw' = 원본 변수명(열 이름 + 단위). 이 브라우저에 기억 · 슬롯에도 저장
@@ -2373,6 +2457,13 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           tr.push({x:xArr,y:yArr,type:trType,mode:'lines',name:cs.label||cs.name,legendgroup:cs.name,showlegend:pi===0,line:{color:(caseColors?.[cs.name]||vwColor(ci)),width:lw},xaxis:xk,yaxis:yk,hovertemplate:'%{y:.2f}<extra>'+(cs.label||cs.name)+'</extra>'});
         });
       });
+      // 전체 그래프 시간 범위: 모든 그래프 x 축을 같은 범위로, y 축(직접 정한 범위 없으면)은 그 시간 안의 값에 맞춤
+      const tLo=vwNum(tRange?.lo),tHi=vwNum(tRange?.hi);
+      if((tLo!=null||tHi!=null)&&tr.length){const ext=vwXExt(tr);
+        const r=ext?[tLo??ext[0],tHi??ext[1]]:null;
+        if(r&&r[1]>r[0])nPlots.forEach((k,pi)=>{const xk='x'+(pi+1>1?pi+1:''),ax=lo['xaxis'+(pi+1)],ay=lo['yaxis'+(pi+1)];
+          Object.assign(ax,{range:r,autorange:false});
+          if(ay.autorange){const fy=vwFitY(tr.filter(t=>t.xaxis===xk),r[0],r[1]);if(fy)Object.assign(ay,{range:fy,autorange:false})}})}
       if(tr.length){
         // 폰트/Bold 변경 감지: Plotly.react의 layout diff가 font 변경 시 yaxis.autorange 복구 못해서
         // y축이 기본값 -1~4로 리셋되는 버그 있음 → 폰트 바뀌면 purge 후 newPlot으로 완전 재렌더
@@ -2395,6 +2486,9 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           else setLabRef.current?.(VW_TIME_LABEL,txt.replace(/\s*—\s*건조 시작 = 0\s*$/,''));
           setTitleTick(t=>t+1)}};
         gd.on('plotly_relayout',relayoutRef.current);
+        if(gd.removeListener&&clickRef.current)gd.removeListener('plotly_click',clickRef.current);
+        clickRef.current=ev=>{const f=pickRef.current,x=ev?.points?.[0]?.x;if(f&&x!=null&&isFinite(+x))f(+x)};
+        gd.on('plotly_click',clickRef.current);
         if(!gd.__vwTitleClick){gd.__vwTitleClick=1;gd.addEventListener('click',e=>{
           const g=e.target?.closest?.('g[class*="title"]');
           const m=g&&/(?:^|\s)g-([xy])(\d*)title(?:\s|$)/.exec(g.getAttribute('class')||'');if(!m)return;
@@ -2406,7 +2500,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       }
       else setErr('표시할 데이터 없음');
     }catch(e){console.error('VwChart:',e);setErr('렌더링 오류: '+e.message)}
-  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick,dupName,yName]);
+  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick,dupName,yName,tRange]);
 
   // 구간 통계
   const zoneStats=useMemo(()=>zones.map(z=>{
@@ -2616,7 +2710,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
   {/* ═══════════════════ 우측 메인 영역 ═══════════════════ */}
   <div style={{minWidth:0,paddingLeft:4}}>
     {err&&<div style={{padding:10,margin:'0 0 6px',background:'rgba(180,35,24,.1)',border:'1px solid rgba(180,35,24,.2)',borderRadius:8,fontSize:12,color:'var(--red)'}}>{err}</div>}
-    {tab.plots.length>0?<div ref={containerRef} className={`cd vw-chart${yName==='raw'?' vw-raw':''}`} style={{overflowX:'auto',padding:4,position:'relative'}}><div ref={ref}/>
+    {tab.plots.length>0?<div ref={containerRef} className={`cd vw-chart${yName==='raw'?' vw-raw':''}${onPickTime?' vw-picking':''}`} style={{overflowX:'auto',padding:4,position:'relative'}}><div ref={ref}/>
       {axEdit&&<div className="vw-ax-edit" onMouseDown={e=>e.stopPropagation()} style={{position:'absolute',left:axEdit.left,top:axEdit.top,width:axEdit.w,zIndex:30,background:'#fff',border:'1px solid var(--accent)',borderRadius:6,boxShadow:'0 6px 18px rgba(21,26,33,.16)',padding:'5px 6px'}}>
         <input autoFocus value={axEdit.v} onFocus={e=>e.target.select()} placeholder={axEdit.k===VW_TIME_LABEL?'Time [min]':(VL[axEdit.k]||axEdit.k)}
           onChange={e=>setAxEdit({...axEdit,v:e.target.value})} onBlur={commitAx}
@@ -2868,7 +2962,7 @@ const vwCopy=t=>{try{if(navigator.clipboard&&window.isSecureContext)return navig
   try{document.execCommand('copy')}catch{}document.body.removeChild(ta);return Promise.resolve()};
 const ENV_RUN_COLS=['HP_CompCurrentHz','Ctrl_Comp_Hz','HP_CompTargetHz','V1_Comp'];   // 압축기 운전 판정 (처음 있는 열 > 0)
 
-function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,dragMode,cfg,active}){
+function VwEnv({tRange,cases,caseVis,caseColors,lw,chartH,setChartH,dragMode,cfg,active}){
   const patm=(+cfg?.environment?.patm||101.325)/100;
   const[env,setEnv]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('vw_env')||'null');
     if(v&&Array.isArray(v.pts))return{name:v.name||'',unit:v.unit||'bara',pts:v.pts.map(q=>[String(q[0]??''),String(q[1]??'')])}}catch{}
@@ -3025,18 +3119,23 @@ function VwEnv({cases,caseVis,caseColors,lw,chartH,setChartH,dragMode,cfg,active
     const ax=t=>({title:{text:'<b>'+t+'</b>'},gridcolor:'#ECEFF3',linecolor:'#DEE2E8',linewidth:1,mirror:true,zeroline:false});
     const cur=tCur!=null?['x','x2'].map(xr=>({type:'line',xref:xr,yref:'paper',x0:tc,x1:tc,y0:0,y1:1,line:{color:'#353D49',width:1.5,dash:'dot'}})):[];
     const head=(t,xr)=>({text:t,xref:xr+' domain',yref:'paper',x:0,y:1,xanchor:'left',yanchor:'bottom',showarrow:false,font:{size:12,color:'#353D49'}});
+    // 전체 그래프 시간 범위 (Visualization 위쪽 '시간 ~ 분') — y 축은 그 시간 안의 값에 맞춤
+    const tLo=vwNum(tRange?.lo),tHi=vwNum(tRange?.hi),ext=(tLo!=null||tHi!=null)?vwXExt(tr):null;
+    const xr=ext?[tLo??ext[0],tHi??ext[1]]:null,okR=!!xr&&xr[1]>xr[0];
+    const fyL=okR?vwFitY(tr.filter(t=>!t.yaxis||t.yaxis==='y'),xr[0],xr[1]):null,fyH=okR?vwFitY(tr.filter(t=>t.yaxis==='y2'),xr[0],xr[1]):null;
+    const rg=v=>v?{range:v,autorange:false}:{autorange:true};
     try{Plotly.react(ref2.current,tr,{
       title:{text:'<b>저압 · 고압</b> — 시간에 따라 (점선 = 그때 다른 쪽 압력에서 Envelope 이 허용하는 최대 · 최소)',font:{size:13},y:.985,yanchor:'top'},
       grid:{rows:1,columns:2,pattern:'independent',xgap:.22},
-      xaxis:{...ax('시간 [min]')},yaxis:{...ax(`저압 · ${xcol} [${unitLb}]`)},
-      xaxis2:{...ax('시간 [min]'),matches:'x'},yaxis2:{...ax(`고압 · ${ycol} [${unitLb}]`)},
+      xaxis:{...ax('시간 [min]'),...rg(okR?xr:null)},yaxis:{...ax(`저압 · ${xcol} [${unitLb}]`),...rg(fyL)},
+      xaxis2:{...ax('시간 [min]'),matches:'x'},yaxis2:{...ax(`고압 · ${ycol} [${unitLb}]`),...rg(fyH)},
       annotations:[head(`<b>저압</b> · ${xcol}`,'x'),head(`<b>고압</b> · ${ycol}`,'x2')],
       shapes:cur,height:Math.max(380,Math.round(chartH*.65)),margin:{t:70,b:55,l:80,r:30},
       paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',hovermode:'x unified',
       legend:{orientation:'h',y:-.16,x:.5,xanchor:'center',bgcolor:'rgba(255,255,255,0.8)'},dragmode:dragMode==='pan'?'pan':'zoom',
       uirevision:[xcol,ycol,env.unit,vis.map(a=>a.key).join('|')].join('/')
     },{responsive:true,displaylogo:false,scrollZoom:true})}catch(er){console.error('VwEnv ts:',er)}
-  },[active,view,an,caseVis,poly,tc,tCur,lw,chartH,dragMode,unitLb,xcol,ycol,env.unit]);
+  },[active,view,an,caseVis,poly,tc,tCur,lw,chartH,dragMode,unitLb,xcol,ycol,env.unit,tRange]);
   // 이탈 표 (TSV 복사용)
   const edgeLb=(a,k)=>k<0?'-':`P${k+1}–P${(k+1)%poly.length+1}`;
   const backLb=x=>x.how==='back'?x.t1.toFixed(2):x.how==='stop'?`${x.t1.toFixed(2)} (압축기 정지)`:'돌아오지 않음 (데이터 끝)';
