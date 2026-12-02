@@ -490,6 +490,12 @@ return(<>
 </>)}
 
 // ═══ Merge 탭 ═══
+// 압축기 토출 온도 — 예전 이름 T_Comp_Body(·'압축기 토출 온도(바디)') → T_Comp_Out
+const vsFix=s=>s&&String(s.rename||'').trim()==='T_Comp_Body'?{...s,rename:'T_Comp_Out'}:s;   // Merge 변수 설정 한 줄
+const calcMapCompat=m=>{const n={...(m||{})};   // Calc 매핑 (서버 _calc_map_compat 와 같은 규칙)
+  for(const old of ['T_Comp_Body','Heatpump_CompTemp'])if(old in n){const v=n[old];delete n[old];
+    if(v&&(!n.T_Comp_Out||n.T_Comp_Out==='T_Cond_In'))n.T_Comp_Out=v}
+  return n};
 function MergeTab({cfg,sid,setSid,st,setSt,setTab,setCalcAutoFiles,setViewerAutoLoad}){
 const[poll,setPoll]=useState(false);const pr=useRef();
 const[varCols,setVarCols]=useState(null);  // 스캔된 컬럼 {col: {source,dtype,files}}
@@ -518,7 +524,7 @@ const scanVars=async()=>{if(!sid)return;setScanning(true);
       console.log('[scanVars] CSV 컬럼:',csvCols.length,'개 / 설정 파일:',settingsKeys.length,'개');
       // 1차: 정확 매칭
       Object.entries(ds.variable_settings).forEach(([col,s])=>{
-        if(init[col]){init[col]={...init[col],...s,include:true};matchCount++}
+        if(init[col]){init[col]={...init[col],...vsFix(s),include:true};matchCount++}
       });
       // 2차: 공백/언더스코어 퍼지 매칭
       if(matchCount<settingsKeys.length){
@@ -526,7 +532,7 @@ const scanVars=async()=>{if(!sid)return;setScanning(true);
         Object.entries(ds.variable_settings).forEach(([col,s])=>{
           if(init[col]&&init[col].include)return;
           const orig=csvNormMap.get(norm(col));
-          if(orig&&init[orig]&&!init[orig].include){init[orig]={...init[orig],...s,include:true};matchCount++}
+          if(orig&&init[orig]&&!init[orig].include){init[orig]={...init[orig],...vsFix(s),include:true};matchCount++}
         });
       }
       console.log('[scanVars] 매칭:',matchCount,'개');
@@ -589,8 +595,8 @@ const loadSettings=e=>{
         setVarSet(prev=>{
           const merged={...prev};
           Object.entries(proj.variable_settings).forEach(([col,s])=>{
-            if(merged[col])merged[col]={...merged[col],...s};
-            else merged[col]=s;
+            if(merged[col])merged[col]={...merged[col],...vsFix(s)};
+            else merged[col]=vsFix(s);
           });
           return merged;
         });
@@ -665,11 +671,11 @@ return(<div>
         <span className="it">{filteredVars.length}개 표시</span>
         <div style={{marginLeft:'auto',display:'flex',gap:6,alignItems:'center'}}>
           <button className="bt bs" onClick={saveAsDefault} style={{borderColor:'var(--teal)',color:'var(--teal)',fontSize:10}}>⭐ 디폴트 저장</button>
-          <button className="bt bs" onClick={async()=>{try{const r=await fetch(`${API}/api/default-merge-settings`);const d=await r.json();if(d.variable_settings){setVarSet(prev=>{const m={...prev};Object.entries(d.variable_settings).forEach(([col,s])=>{if(m[col])m[col]={...m[col],...s,include:true}});return m});alert(`디폴트 불러옴: ${Object.keys(d.variable_settings).length}개`)}else alert('저장된 디폴트 없음')}catch(e){alert('불러오기 실패')}}} style={{color:'var(--teal)',fontSize:10}}>⭐ 디폴트 불러오기</button>
+          <button className="bt bs" onClick={async()=>{try{const r=await fetch(`${API}/api/default-merge-settings`);const d=await r.json();if(d.variable_settings){setVarSet(prev=>{const m={...prev};Object.entries(d.variable_settings).forEach(([col,s])=>{if(m[col])m[col]={...m[col],...vsFix(s),include:true}});return m});alert(`디폴트 불러옴: ${Object.keys(d.variable_settings).length}개`)}else alert('저장된 디폴트 없음')}catch(e){alert('불러오기 실패')}}} style={{color:'var(--teal)',fontSize:10}}>⭐ 디폴트 불러오기</button>
           <SaveSlots category="merge" label="세이브 슬롯"
             getData={()=>({type:'merge_settings',variable_settings:varSet})}
             onLoad={d=>{if(d.variable_settings){
-              setVarSet(prev=>{const m={...prev};Object.entries(d.variable_settings).forEach(([col,s])=>{if(m[col])m[col]={...m[col],...s};else m[col]=s});return m});
+              setVarSet(prev=>{const m={...prev};Object.entries(d.variable_settings).forEach(([col,s])=>{if(m[col])m[col]={...m[col],...vsFix(s)};else m[col]=vsFix(s)});return m});
               alert(`불러오기 완료: ${Object.keys(d.variable_settings).length}개 변수`)}}}/>
         </div>
       </div>
@@ -824,9 +830,7 @@ const loadMapping=e=>{
   const f=e.target.files[0];if(!f)return;
   const r=new FileReader();r.onload=ev=>{
     try{const proj=JSON.parse(ev.target.result);
-    if(proj.mapping){const pm={...proj.mapping};
-      // 예전 키: 압축기 토출(바디) 온도 T_Comp_Body → 원래 이름 Heatpump_CompTemp
-      if('T_Comp_Body' in pm){if(!pm.Heatpump_CompTemp)pm.Heatpump_CompTemp=pm.T_Comp_Body;delete pm.T_Comp_Body}
+    if(proj.mapping){const pm=calcMapCompat(proj.mapping);   // 예전 키 T_Comp_Body · Heatpump_CompTemp → T_Comp_Out
       proj.mapping=pm;setMapping(pm);
       const um=calcVars.filter(v=>v.required&&!proj.mapping[v.key]).map(v=>v.key);
       setUnmatched(um);alert(`매핑 불러오기 완료: ${Object.values(proj.mapping).filter(Boolean).length}개 연결`);
@@ -917,7 +921,7 @@ return(<div>
           <button className="bt bs" onClick={loadMappingDefault} style={{color:'var(--teal)',fontSize:10}}>⭐ 디폴트 불러오기</button>
           <SaveSlots category="calc" label="세이브 슬롯"
             getData={()=>({type:'calc_mapping',mapping})}
-            onLoad={d=>{if(d.mapping){setMapping(d.mapping);
+            onLoad={d=>{if(d.mapping){d={...d,mapping:calcMapCompat(d.mapping)};setMapping(d.mapping);
               const um=calcVars.filter(v=>v.required&&!d.mapping[v.key]).map(v=>v.key);setUnmatched(um);
               alert(`매핑 불러오기: ${Object.values(d.mapping).filter(Boolean).length}개 연결`)}}}/>
         </div>
@@ -1077,7 +1081,7 @@ const BUILTIN_FORMULAS=[
   {name:'h_Eva_In_ref',desc:'증발기 냉매 입구 엔탈피 [kJ/kg]',expr:'h_Cond_Out_ref (등엔탈피 팽창)',edit:false},
   {name:'h_Eva_Out_ref',desc:'증발기 냉매 출구 엔탈피 [kJ/kg]',expr:'CoolProp(H, T=T_Eva_Out, P=P_Comp_In)',edit:false},
   {name:'T_Boiling_ref',desc:'증발 온도 [°C]',expr:'CoolProp(Tsat, P=P_Comp_In)',edit:false},
-  {name:'T_Superheating',desc:'과열도 [K]',expr:'T_Eva_Out - T_Boiling_ref',edit:true},
+  {name:'T_Superheating',desc:'흡입 과열도 [K]',expr:'T_Eva_Out - T_Boiling_ref',edit:true},
   {name:'Quality_x',desc:'건도 [-]',expr:'(h_Eva_In - h_liq) / (h_vap - h_liq)',edit:false},
 ]},
 {cat:'압축기 냉매측',vars:[
@@ -1299,7 +1303,7 @@ const PSYCH_BG=(()=>{const out=[];
 })();
 
 const VW_CATS=[
-  {name:'압축기 상태량',rows:3,cols:3,vars:['P_Comp_In','P_Comp_Out','T_Comp_In','Heatpump_CompTemp','T_Superheating','T_SH_CompOut','Ratio_Compression','Eta_vol','HP_CompCurrentHz']},
+  {name:'압축기 상태량',rows:3,cols:3,vars:['P_Comp_In','P_Comp_Out','T_Comp_In','T_Comp_Out','T_Superheating','T_SH_CompOut','Ratio_Compression','Eta_vol','HP_CompCurrentHz']},
   {name:'증발기 상태량',rows:3,cols:3,vars:['T_Air_Eva_In','T_Air_Eva_Out','T_Eva_In','T_Eva_Out','T_Boiling_ref','T_Superheating','RH_Eva_In','AH_Eva_In','AH_Eva_In_raw']},
   {name:'응축기 상태량',rows:3,cols:3,vars:['T_Air_Eva_Out','T_Air_Cond_Out','T_Cond_In','T_Cond_Out','T_Cond_M1','T_subcooling','RH_Cond_Out','AH_Cond_Out']},
   {name:'유량',rows:3,cols:3,vars:['Flow_air_Cond_CMM','Flow_air_Cond_CMM_raw','Flow_air_Eva_CMM','Flow_ref_kgH','Flow_ref_kgH_recalc','Flow_ref_kgH_raw','Water_calc_gM','Water_calc_kg','Water_calc_kg_raw']},
@@ -1380,6 +1384,10 @@ const vwApplyPhase=(c,ph,dry,end)=>{
     out[k]=b}
   return{...c,data:out,rows:Math.max(0,e-s),phase:ph,phaseRange:[s,e]};
 };
+// 압축기 토출 온도의 다른 이름 — 지금 T_Comp_Out, AMS 원래 이름 Heatpump_CompTemp, 예전 이름 T_Comp_Body.
+// 케이스에 그 이름이 없으면 다른 이름의 값을 그림 (예전 파일 · 예전에 저장한 그래프 설정)
+const VW_SAME={T_Comp_Out:['Heatpump_CompTemp','T_Comp_Body'],Heatpump_CompTemp:['T_Comp_Out','T_Comp_Body'],T_Comp_Body:['T_Comp_Out','Heatpump_CompTemp']};
+const vwGet=(D,k)=>{if(D?.[k])return D[k];for(const a of VW_SAME[k]||[])if(D?.[a])return D[a];return null};
 const VW_ALIAS_SRC={T_Air_Eva_In:'Heatpump_DuctInTemp',T_Air_Cond_Out:'Heatpump_DuctOutTemp',T_Eva_In:'Heatpump_EvaInTemp',T_Eva_Out:'Heatpump_EvaOutTemp',T_Comp_Body:'Heatpump_CompTemp'};
 const VW_ALIAS_OF=Object.fromEntries(Object.entries(VW_ALIAS_SRC).map(([a,b])=>[b,a]));
 const VW_CALC_SIG=['Flow_ref_kgH','Qrefr_Cond','Qrefr_Eva','COP','SMER','Water_calc_kg','RMC_calc'];
@@ -1690,7 +1698,7 @@ const loadData=async()=>{if(!selFiles.size)return;setLoading(true);setLoadMsg(''
     if(!D.AH_Cond_Out&&D.AH_Cond_In){D.AH_Cond_Out=[...D.AH_Cond_In];added.push('AH_Cond_Out')}
     if(!D.h_Comp_In_ref&&D.P_Comp_In&&(D.T_Comp_In||D.T_Eva_Out)){
       try{
-        const body={T_Comp_In:D.T_Comp_In||D.T_Eva_Out,T_Comp_Out:D.T_Comp_Out||D.T_Cond_In,T_Cond_Out:D.T_Cond_Out,P_Comp_In:D.P_Comp_In,P_Comp_Out:D.P_Comp_Out,refrigerant:cfg?.environment?.refrigerant||'R290',patm:cfg?.environment?.patm||101.325};
+        const body={T_Comp_In:D.T_Comp_In||D.T_Eva_Out,T_Comp_Out:vwGet(D,'T_Comp_Out')||D.T_Cond_In,T_Cond_Out:D.T_Cond_Out,P_Comp_In:D.P_Comp_In,P_Comp_Out:D.P_Comp_Out,refrigerant:cfg?.environment?.refrigerant||'R290',patm:cfg?.environment?.patm||101.325};
         const hr=await fetch(`${API}/api/compute-enthalpy`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
         if(hr.ok){const hd=await hr.json();
           if(hd.h_Comp_In){D.h_Comp_In_ref=hd.h_Comp_In;added.push('h_Comp_In_ref')}
@@ -2034,14 +2042,14 @@ const VL={
   // 압력
   P_Comp_In:'흡입 압력 [barg]',P_Comp_Out:'토출 압력 [barg]',P_Eva_In:'증발 압력 [barg]',P_Cond_Out:'응축 압력 [barg]',
   // 온도 — 압축기
-  T_Comp_In:'압축기 흡입 온도 [°C]',T_Comp_Out:'압축기 토출 온도 [°C]',Heatpump_CompTemp:'압축기 토출 온도(바디) [°C]',T_Comp_Body:'압축기 토출 온도(바디) [°C]',
+  T_Comp_In:'압축기 흡입 온도 [°C]',T_Comp_Out:'압축기 토출 온도 [°C]',Heatpump_CompTemp:'압축기 토출 온도 [°C]',T_Comp_Body:'압축기 토출 온도 [°C]',
   // 온도 — 응축기
   T_Cond_In:'응축기 냉매 입구 온도 [°C]',T_Cond_Out:'응축기 냉매 출구 온도 [°C]',T_Cond_M1:'응축기 중간 온도 [°C]',
   T_Air_Cond_Out:'응축기 공기 출구 온도 [°C]',T_Dew_ref:'응축 온도 (이슬점) [°C]',T_subcooling:'과냉도 [K]',
   // 온도 — 증발기
   T_Air_Eva_In:'증발기 공기 입구 온도 [°C]',T_Air_Eva_Out:'증발기 공기 출구 온도 [°C]',
   T_Eva_In:'증발기 냉매 입구 온도 [°C]',T_Eva_Out:'증발기 냉매 출구 온도 [°C]',
-  T_Boiling_ref:'증발 온도 [°C]',T_Superheating:'과열도 [K]',T_SH_CompOut:'토출 과열도 [K]',
+  T_Boiling_ref:'증발 온도 [°C]',T_Superheating:'흡입 과열도 [K]',T_SH_CompOut:'토출 과열도 [K]',
   // 습도
   RH_Eva_In:'증발기 입구 상대습도 [-]',RH_Cond_Out:'응축기 출구 상대습도 [-]',RH_Cond_In:'응축기 입구 상대습도 [-]',
   AH_Eva_In:'증발기 입구 절대습도 [kg/kg]',AH_Eva_In_raw:'증발기 입구 절대습도 (비보정) [kg/kg]',AH_Cond_In:'응축기 입구 절대습도 [kg/kg]',AH_Cond_Out:'응축기 출구 절대습도 [kg/kg]',
@@ -2094,7 +2102,7 @@ const VL={
   Ctrl_Comp_Hz:'압축기 주파수 [Hz]',HP_CompCurrentHz:'압축기 주파수 [Hz]',HP_CompTargetHz:'압축기 목표 주파수 [Hz]',
   HP_F_Temp:'F 온도 [°C]',HP_EEV_Position:'팽창밸브 개도 [pulse]',HP_FanSpeed:'팬 회전수 [rpm]',
   'HP Fan Q Current':'팬 전류','HP Comp Current':'압축기 전류',
-  HP_SuperHeatDegree:'과열도 (센서) [K]',HP_CoolingFan:'쿨링팬 [-]',HP_CompIpmTemp:'IPM 온도 [°C]',HP_FanIpmTemp:'팬 IPM 온도 [°C]',
+  HP_SuperHeatDegree:'흡입 과열도 (센서) [K]',HP_CoolingFan:'쿨링팬 [-]',HP_CompIpmTemp:'IPM 온도 [°C]',HP_FanIpmTemp:'팬 IPM 온도 [°C]',
   Ctrl_DryMotion:'건조 모션 [-]',
   // 기타 merged
   Current_RPM:'현재 RPM [rpm]',Request_RPM:'목표 RPM [rpm]',Wash_Temp:'세탁 온도 [°C]',Dry_Temp:'건조 온도 [°C]',
@@ -2131,10 +2139,12 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       return[...s].filter(k=>!derived.has(k)&&!(VW_ALIAS_SRC[k]&&s.has(VW_ALIAS_SRC[k])));
     }
     // 표준 모드: 라벨(VL) 기준 가나다 정렬 (예전 파일의 T_Comp_Body 는 Heatpump_CompTemp 복사본이라 원본이 있으면 숨김)
+    //   · 압축기 토출 온도: Heatpump_CompTemp · T_Comp_Body 가 T_Comp_Out 과 값이 같으면 T_Comp_Out 하나만
     // 같은 값의 사본도 숨김 — 같은 이름이 두 번 보이지 않게 (값이 하나라도 다르면 둘 다 보임)
     //   · Calc 가 예전 프로그램 호환으로 만든 T_*_ref (T_Comp_In_ref = T_Comp_In …)
     //   · AMS 이름(Heatpump_DuctOutTemp 등) ↔ 그 값을 복사한 표준명(T_Air_Cond_Out 등) → AMS 이름 쪽을 숨김
     const copyOf=k=>{const m=/^(T_(?:Comp|Cond|Eva)_(?:In|Out))_ref$/.exec(k);if(m)return m[1];
+      if(k==='Heatpump_CompTemp'||k==='T_Comp_Body')return'T_Comp_Out';
       const st=VW_ALIAS_OF[k];return st&&st!=='T_Comp_Body'?st:null};
     const sameIn=(k,o)=>cases.every(c=>{const A=c?.data?.[k];if(!A)return true;const B=c?.data?.[o];
       if(!Array.isArray(B)||B.length!==A.length)return false;
@@ -2143,11 +2153,19 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
     return[...s].filter(k=>!(k==='T_Comp_Body'&&s.has('Heatpump_CompTemp'))&&!(copyOf(k)&&s.has(copyOf(k))&&sameIn(k,copyOf(k))))
       .sort((a,b)=>(labels[a]||VL[a]||a).localeCompare(labels[b]||VL[b]||b,'ko'));
   },[cases,mode,labels]);
+  // 같은 이름이 둘 이상이면(예: 예전 파일의 Heatpump_CompTemp 와 T_Comp_Out — 둘 다 '압축기 토출 온도', 값이 다름)
+  // 표준명이 아닌 쪽(AMS 이름 · 예전 이름 · _ref)에 원래 열 이름을 붙여 구분: '압축기 토출 온도 (Heatpump_CompTemp) [°C]'
+  const dupName=useMemo(()=>{const g={};allVars.forEach(k=>{const b=labels[k]||VL[k]||k;(g[b]=g[b]||[]).push(k)});
+    const alt=k=>/^(Heatpump_|HP_)/.test(k)||k==='T_Comp_Body'||/_ref$/.test(k),out={};
+    Object.entries(g).forEach(([b,ks])=>{if(ks.length<2)return;const main=ks.filter(k=>!alt(k)).sort()[0]||[...ks].sort()[0];
+      ks.forEach(k=>{if(k===main)return;const m=/^(.*?)(\s*\[[^\]]*\])$/.exec(b);out[k]=m?`${m[1]} (${k})${m[2]}`:`${b} (${k})`})});
+    return out},[allVars,labels]);
   // 표시 이름 — 바꾼 이름이 먼저. 원본 모드에선 원본명을 앞에 두고 아는 의미를 덧붙임
   const lab=k=>{
-    if(labels[k])return mode==='merge'&&labels[k]!==k?`${k} · ${labels[k]}`:labels[k];
+    if(labels[k])return mode==='merge'&&labels[k]!==k?`${k} · ${labels[k]}`:(dupName[k]||labels[k]);
     // 원본 모드: AMS 원래 이름(Heatpump_CompTemp 등)은 이름을 앞에 두고 뜻을 덧붙임
     if(mode==='merge'&&VW_ALIAS_OF[k]){const h=VL[k]||VL[VW_ALIAS_OF[k]];return h?`${k} · ${h}`:k}
+    if(dupName[k])return dupName[k];
     if(mode!=='merge'||VL[k])return VL[k]||k;
     const h=VL[VW_ALIAS_OF[k]];
     return h?`${k} · ${h}`:k;
@@ -2164,7 +2182,8 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       return[{id:0,name:'전체 변수',rows:Math.max(1,Math.ceil(all.length/cols)),cols,plots:all}];
     }
     const ts=VW_CATS.map((c,i)=>{
-      const av=c.vars.filter(k=>cases.some(cs=>cs?.data?.[k]));
+      const has=k=>cases.some(cs=>cs?.data?.[k]);
+      const av=c.vars.map(k=>has(k)?k:(VW_SAME[k]||[]).find(has)).filter(Boolean);
       const r=c.rows||3,cl=c.cols||3;
       return{id:i,name:c.name,rows:r,cols:cl,plots:av.slice(0,r*cl)}
     });
@@ -2295,7 +2314,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       const legendFont={size:legendSize,family:fontFamily};
       // HTML 태그 기반 fallback (weight 미지원 버전 대응)
       const wrapB=(s)=>tBold?`<b>${s}</b>`:s;
-      const yTitleClean=k=>labels[k]||VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만) — 바꾼 이름이 먼저
+      const yTitleClean=k=>dupName[k]||labels[k]||VL[k]||k;  // 축 제목은 짧게 (원본 모드의 '원본명 · 의미' 표기는 드롭다운에서만) — 바꾼 이름이 먼저
       const xTitle=(labels[VW_TIME_LABEL]||'Time [min]')+(phase==='dry'?' — 건조 시작 = 0':'');
       const lo={grid:{rows:actR,columns:actC,pattern:'independent',xgap:xGap,ygap:yGap},height:totalH,width:finalW,margin:{t:30,b:50,l:80,r:30},paper_bgcolor:'rgba(255,255,255,0)',plot_bgcolor:'#ffffff',font:{family:fontFamily,color:'#353D49',size:tickSize},showlegend:true,legend:{orientation:'h',y:1+12/Math.max(100,totalH-80),yanchor:'bottom',x:.5,xanchor:'center',font:legendFont},hovermode:'x unified',dragmode:dragMode==='pan'?'pan':'zoom',shapes};
       const yRangeFor=k=>{
@@ -2313,10 +2332,11 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           ...yRangeFor(k)};
         zones.forEach((z,zi)=>{shapes.push({type:'rect',xref:xk,yref:yk+' domain',x0:z.start,x1:z.end,y0:0,y1:1,fillcolor:VW_ZC[zi%VW_ZC.length],line:{color:VW_ZB[zi%VW_ZB.length],width:1,dash:'dot'},layer:'below'})});
         cases.forEach((cs,ci)=>{
-          if(!cs?.data||!caseVis[cs.name]||!cs.data[k])return;
+          const yA=vwGet(cs?.data,k);
+          if(!cs?.data||!caseVis[cs.name]||!yA)return;
           let xArr=cs.data.Time_min||cs.data.Time_sec||cs.data.Time;
           if(!xArr?.length)return;
-          let yArr=cs.data[k];if(!yArr?.length)return;
+          let yArr=yA;if(!yArr?.length)return;
           if(smOn&&yArr.length>3)try{yArr=vSmooth(yArr,smM,smW)}catch(e){}
           [xArr,yArr]=thin(xArr,yArr,3000);
           tr.push({x:xArr,y:yArr,type:trType,mode:'lines',name:cs.label||cs.name,legendgroup:cs.name,showlegend:pi===0,line:{color:(caseColors?.[cs.name]||vwColor(ci)),width:lw},xaxis:xk,yaxis:yk,hovertemplate:'%{y:.2f}<extra>'+(cs.label||cs.name)+'</extra>'});
@@ -2351,7 +2371,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
       }
       else setErr('표시할 데이터 없음');
     }catch(e){console.error('VwChart:',e);setErr('렌더링 오류: '+e.message)}
-  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick]);
+  },[cases,caseVis,caseColors,lw,chartH,finalW,tab,smOn,smM,smW,dragMode,zones,xGap,yGap,mode,containerW,phase,labels,titleTick,dupName]);
 
   // 구간 통계
   const zoneStats=useMemo(()=>zones.map(z=>{
@@ -2517,6 +2537,7 @@ function VwChart({vwRef,vwDefault,setVwDefault,labels=VW_NO_LABELS,setVarLabel,c
           </div>
           <span style={{fontSize:9,color:'var(--tx3)',minWidth:14,textAlign:'center'}}>{i+1}</span>
           <select value={k} onChange={e=>setPlotVar(i,e.target.value)} style={{flex:1,fontSize:11,padding:'3px 4px',background:'var(--bg)',border:'1px solid var(--bd2)',borderRadius:4,color:'var(--tx)',minWidth:0}}>
+            {!allVars.includes(k)&&<option value={k}>{lab(k)}{cases.some(cs=>vwGet(cs?.data,k))?'':' (데이터 없음)'}</option>}
             {allVars.map(v=><option key={v} value={v}>{lab(v)}</option>)}
           </select>
           <button className="vw-name-edit" onClick={()=>setNameEdit(nameEdit?.k===k?null:{k,v:labels[k]||''})} title={labels[k]?`이름 바꿈: ${labels[k]} (원래 ${VL[k]||k}) — 누르면 고치기`:'그래프에 보이는 이름 바꾸기 (그래프의 축 이름을 눌러도 됨)'}
@@ -3182,7 +3203,7 @@ function VwPh({cases,caseVis,caseColors,lw,setLw,chartH,setChartH,chartW,setChar
   const stPts=useMemo(()=>cases.map((cs,ci)=>{if(!caseVis[cs.name])return null;const i=timeIdx[ci];const d=cs.data;if(!d?.h_Comp_In_ref?.[i]||!d?.P_Comp_In?.[i])return null;const BA=1.01325;
     const pts=[];
     pts.push({lb:'①압축기입구',P:d.P_Comp_In[i]+BA,h:d.h_Comp_In_ref[i],T:d.T_Comp_In?.[i]});
-    if(d.h_Comp_Out_ref?.[i]!=null)pts.push({lb:'②압축기출구',P:(d.P_Comp_Out?.[i]||0)+BA,h:d.h_Comp_Out_ref[i],T:d.T_Comp_Out?.[i]});
+    if(d.h_Comp_Out_ref?.[i]!=null)pts.push({lb:'②압축기출구',P:(d.P_Comp_Out?.[i]||0)+BA,h:d.h_Comp_Out_ref[i],T:vwGet(d,'T_Comp_Out')?.[i]});
     if(d.h_Cond_Out_ref?.[i]!=null)pts.push({lb:'③응축기출구',P:(d.P_Comp_Out?.[i]||0)+BA,h:d.h_Cond_Out_ref[i],T:d.T_Cond_Out?.[i]});
     if(d.h_Eva_In_ref?.[i]!=null)pts.push({lb:'④팽창밸브출구',P:d.P_Comp_In[i]+BA,h:d.h_Eva_In_ref[i],T:d.T_Eva_Out?.[i]});
     return pts.length?{name:cs.label||cs.name,color:(caseColors?.[cs.name]||vwColor(ci)),pts}:null;

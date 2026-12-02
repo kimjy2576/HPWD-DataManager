@@ -17,7 +17,7 @@ STD_ALIASES = {
     "T_Air_Cond_Out": ("Heatpump_DuctOutTemp",),  # 응축기 공기 출구 (= 덕트 출구)
     "T_Eva_In":       ("Heatpump_EvaInTemp",),    # 증발기 냉매 입구
     "T_Eva_Out":      ("Heatpump_EvaOutTemp",),   # 증발기 냉매 출구
-    # 압축기 토출(바디) 온도는 원래 이름 Heatpump_CompTemp 그대로 씀 (T_Comp_Body 로 바꾸지 않음)
+    # 압축기 토출 온도: AMS 이름 Heatpump_CompTemp 로 계산하고, Merge 의 변수 설정(기본)이 끝에 T_Comp_Out 으로 바꿈
 }
 
 

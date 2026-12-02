@@ -1130,12 +1130,15 @@ def save_default_merge_settings(req: dict):
 
 
 def _calc_map_compat(m: dict) -> dict:
-    """예전 Calc 변수 키 → 지금 키 (압축기 토출(바디) 온도: T_Comp_Body → 원래 이름 Heatpump_CompTemp)."""
+    """예전 Calc 변수 키 → 지금 키.
+    압축기 토출 온도: 예전 키 T_Comp_Body · Heatpump_CompTemp('압축기 토출 온도(바디)') → T_Comp_Out.
+    T_Comp_Out 이 비었거나 응축기 입구 온도(T_Cond_In — 예전 자동 대체)였으면 그 열을 씀."""
     m = dict(m or {})
-    if "T_Comp_Body" in m:
-        v = m.pop("T_Comp_Body")
-        if not m.get("Heatpump_CompTemp"):
-            m["Heatpump_CompTemp"] = v
+    for old in ("T_Comp_Body", "Heatpump_CompTemp"):
+        if old in m:
+            v = m.pop(old)
+            if v and (not m.get("T_Comp_Out") or m.get("T_Comp_Out") == "T_Cond_In"):
+                m["T_Comp_Out"] = v
     return m
 
 
@@ -2550,6 +2553,14 @@ def _apply_variable_settings(df: pd.DataFrame, var_settings: dict, cfg: dict | N
     protected = {"Time", "Time_sec", "Time_min"}
     keep, drop, wb_done, renames, final = set(), [], set(), {}, {}
     wb_log, rn_log = [], []
+    # 체크 해제로 빠질 열 — 이름 변경이 그 이름과 겹쳐도 괜찮음 (예: MX100 T_Comp_Out 을 빼면 AMS 압축기 토출 온도가 T_Comp_Out)
+    excluded, included = set(), set()
+    for key, s in var_settings.items():
+        s = s or {}
+        a_ = _find(key) or _find(std_of(key, s.get("source")))
+        if a_:
+            (included if s.get("include", True) else excluded).add(a_)
+    excluded -= included | protected
 
     for key, s in var_settings.items():
         s = s or {}
@@ -2588,8 +2599,10 @@ def _apply_variable_settings(df: pd.DataFrame, var_settings: dict, cfg: dict | N
 
         # ── 이름 변경 ──
         rn = str(s.get("rename") or "").strip()
+        if rn == "T_Comp_Body":   # 예전 이름 (압축기 토출 온도) → T_Comp_Out
+            rn = "T_Comp_Out"
         if rn and rn != actual and actual not in renames:
-            if rn in df.columns or rn in renames.values():
+            if (rn in df.columns and rn not in excluded) or rn in renames.values():
                 # 계산 단계가 같은 값으로 이미 만든 표준명 별칭(예: Heatpump_DuctInTemp → T_Air_Eva_In)이면
                 # 목적이 이미 이뤄진 것 → 조용히 넘어감. 값이 다를 때만 경고.
                 same = False
@@ -2598,7 +2611,7 @@ def _apply_variable_settings(df: pd.DataFrame, var_settings: dict, cfg: dict | N
                     b_ = pd.to_numeric(df[actual], errors="coerce")
                     same = bool(((a_ - b_).abs() <= 1e-9 * (1 + b_.abs())).where(b_.notna(), a_.isna()).all())
                 if not same:
-                    say(f"  [변수] ⚠️ {key}: 변경 이름 '{rn}' 이 값이 다른 기존 컬럼과 겹쳐 이름 변경 안 함")
+                    say(f"  [변수] ⚠️ {key}: 변경 이름 '{rn}' 이 값이 다른 기존 컬럼과 겹쳐 이름 변경 안 함 ({actual} 그대로)")
             else:
                 renames[actual] = rn
                 rn_log.append(f"{actual}→{rn}")
@@ -2776,7 +2789,7 @@ def _run_calc(sid: str, cfg: dict, source_files: list[str],
             # 변수 매핑 적용 (있으면)
             if var_map:
                 var_map = _calc_map_compat(var_map)
-                # 그 자체로 Calc 변수인 열(예: Heatpump_CompTemp, T_Comp_Out)은 다른 키로 매핑돼도 이름을 바꾸지 않고 복사
+                # Calc 변수 이름인 열(예: T_Comp_Out)·AMS 원래 이름 Heatpump_CompTemp 는 다른 키로 매핑돼도 이름을 바꾸지 않고 복사
                 as_is = ({c for k, c in var_map.items() if k == c} | {v["key"] for v in CALC_VARIABLES}
                          | {"Heatpump_CompTemp"})
                 rename_dict, copies, kept = {}, {}, []
@@ -2936,10 +2949,10 @@ CALC_VARIABLES = [
     {"key": "T_Cond_In",       "label": "응축기 냉매 입구 온도",  "unit": "°C",  "category": "냉매 온도", "required": True,  "default_match": ["T_Cond_In", "T_Comp_Out", "Heatpump_CompTemp"]},
     {"key": "T_Cond_Out",      "label": "응축기 냉매 출구 온도",  "unit": "°C",  "category": "냉매 온도", "required": True,  "default_match": ["T_Cond_Out"]},
     {"key": "T_Cond_Mid",      "label": "응축기 냉매 중간 온도",  "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["T_Cond_Mid", "T_Cond_M1"]},
-    {"key": "Heatpump_CompTemp", "label": "압축기 토출 온도(바디)", "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["Heatpump_CompTemp", "T_Comp_Body", "T_Comp_Out"]},
     {"key": "T_Eva_Out",       "label": "증발기 냉매 출구 온도",  "unit": "°C",  "category": "냉매 온도", "required": True,  "default_match": ["T_Eva_Out", "Heatpump_EvaOutTemp"]},
     {"key": "T_Comp_In",       "label": "압축기 흡입 온도",      "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["T_Comp_In", "Heatpump_EvaOutTemp", "T_Eva_Out"]},
-    {"key": "T_Comp_Out",      "label": "압축기 토출 온도",      "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["T_Comp_Out", "T_Cond_In"]},
+    # 압축기 토출 온도: AMS Heatpump_CompTemp 가 Merge 에서 T_Comp_Out 이 됨 (예전 이름 T_Comp_Body). 없을 때만 응축기 입구 온도
+    {"key": "T_Comp_Out",      "label": "압축기 토출 온도",      "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["T_Comp_Out", "Heatpump_CompTemp", "T_Comp_Body", "T_Cond_In"]},
     {"key": "T_Subcooler_Out", "label": "서브쿨러 출구 온도",    "unit": "°C",  "category": "냉매 온도", "required": False, "default_match": ["T_Subcooler_Out"]},
     # 공기 온도
     {"key": "T_Air_Eva_In",    "label": "증발기 공기 입구 온도",  "unit": "°C",  "category": "공기 온도", "required": True,  "default_match": ["T_Air_Eva_In", "Heatpump_DuctInTemp"]},

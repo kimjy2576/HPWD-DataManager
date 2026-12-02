@@ -186,7 +186,7 @@ http://192.168.0.15:8001
   `STX`~`ETX` 는 제품 통신 패킷(길이 = ETX 의 Number) — 패킷 안 값(RPM·압축기 Hz·EEV·덕트 온도·행정 정보 …)은 변환 코드의 바이트 위치 그대로 풉니다.
 - 변환 코드와 다른 점: Time 에 **날짜까지** 넣고(`2026-11-20 10:00:00.123`), PC 시간대와 상관없이 같은 시각이 나옵니다
   (변환 코드의 `−9시간` 은 한국 시간 PC 기준). `FanSpeed`·`SuperHeatDegree` 는 값은 같고 이름만 `FanSpeed[/100]`·`SuperHeatDegree[*10]` —
-  AMS CSV 와 같은 배율 표기라 Setting 의 AMS 배율이 그대로 적용됩니다 (팬 rpm, 과열도 K).
+  AMS CSV 와 같은 배율 표기라 Setting 의 AMS 배율이 그대로 적용됩니다 (팬 rpm, 흡입 과열도 K).
 - 계측 채널 이름은 변환 코드 규칙대로 정리됩니다 (`전력`→`Active Power`→Po_WD, `소비전력량`→`Watt_Hour`→E_WD, 냉수 유량→`cold_water` …).
 - Merge 로그: `[ams_dat] AMS_Data.dat: 프로젝트 파일 ○○.proj 의 채널 배치로 읽음 (…행 × …열, 기록 …바이트 …)`,
   [파일 선택] 목록에는 `(프로젝트 파일 ○○.proj 로 읽음)`.
@@ -234,7 +234,7 @@ http://192.168.0.15:8001
 - 한쪽만 있으면 그 파일을 읽고, `.dat` 를 고른 상태에서 `.dat` 를 못 읽으면(.proj 없음) CSV 를 씁니다. [파일 선택] 에서 케이스마다 바꿀 수도 있습니다.
 - 바꾼 뒤에는 Merge 탭에서 **케이스 확정**을 다시 누르세요.
 - 변환 코드 CSV 의 `FanSpeed`(값 /100)·`SuperHeatDegree`(값 ×10)는 읽을 때 `FanSpeed[/100]`·`SuperHeatDegree[*10]` 로 이름만 맞춥니다 —
-  예전엔 배율 표기가 없어 팬 rpm 이 1/100, 과열도가 10배로 나왔음. 이제 **.dat 로 읽든 CSV 로 읽든 병합 결과가 같습니다**.
+  예전엔 배율 표기가 없어 팬 rpm 이 1/100, 흡입 과열도가 10배로 나왔음. 이제 **.dat 로 읽든 CSV 로 읽든 병합 결과가 같습니다**.
 
 #### .proj 가 없을 때: 형식 학습
 
@@ -288,8 +288,16 @@ http://192.168.0.15:8001
 
 ### 변수 이름 (Merge · Calculation)
 
-- 압축기 토출(바디) 온도는 AMS 원래 이름 **`Heatpump_CompTemp`** 그대로 씁니다 (Merge 결과·Calculation 결과·그래프 모두). 예전처럼 `T_Comp_Body` 로 바꾸지 않습니다.
-  Calculation 변수 매핑의 '압축기 토출 온도(바디)' 도 `Heatpump_CompTemp` 이고, 예전에 저장한 매핑(`T_Comp_Body`)·예전 결과 파일도 그대로 읽힙니다.
+- **압축기 토출 온도** (AMS `Heatpump_CompTemp`) 는 Merge 기본 변수 설정에서 **`T_Comp_Out`** 으로 이름이 바뀝니다 (예전 이름 `T_Comp_Body`, '압축기 토출 온도(바디)').
+  - 다른 소스(MX100 등)에 값이 다른 `T_Comp_Out` 열이 이미 있으면 이름을 바꾸지 않고 `Heatpump_CompTemp` 로 둡니다 (Merge 로그에 ⚠️).
+    그 `T_Comp_Out` 을 변수 표에서 체크 해제하면 AMS 값이 `T_Comp_Out` 이 됩니다.
+  - 예전 설정(이름 변경 `T_Comp_Body`)·예전 결과 파일·예전 Calc 매핑(키 `T_Comp_Body`·`Heatpump_CompTemp`)도 `T_Comp_Out` 으로 읽습니다.
+  - Calculation 변수 매핑은 '압축기 토출 온도' 한 줄: `T_Comp_Out` → `Heatpump_CompTemp` → `T_Comp_Body` → 없으면 응축기 입구 온도 `T_Cond_In`.
+    예전엔 AMS 값이 따로 '(바디)' 줄이었고, merged 에 `T_Comp_Out` 이 없으면 응축기 입구 온도를 복사했음 → 이제 Calc 결과의 `T_Comp_Out`(P-h 선도 압축기 출구 점 등)이 이 값.
+  - Setting › 센서 보정의 `T_Comp_Out` 값(기본 −2 °C)이 Calculation 에서 이 온도에도 적용됩니다. 제품 센서라 보정이 필요 없으면 0 으로.
+- 그래프에 같은 이름이 둘이면(예: 예전 결과의 `Heatpump_CompTemp` 와 `T_Comp_Out`) 표준명이 아닌 쪽에 열 이름을 붙여 구분 — `압축기 토출 온도 (Heatpump_CompTemp) [°C]`. 값이 같으면 하나만 보임.
+  예전 이름으로 저장한 그래프 설정도 그 케이스에 있는 이름의 값을 그림.
+- **흡입 과열도**: `T_Superheating`(증발기 출구 − 증발 온도)·`HP_SuperHeatDegree`(센서) 이름을 '과열도' → '흡입 과열도'. '토출 과열도'(`T_SH_CompOut`)는 그대로.
 - Calculation 변수 매핑에서 다른 변수 자리에 쓰인 열(예: 응축기 입구 온도 자리에 `Heatpump_CompTemp`)은 이름을 바꾸지 않고 복사해서 씁니다 — 원래 열이 결과에 그대로 남음.
 - `HP Fan Q Current`·`HP Comp Current` 는 단위가 A 가 아니라서 그래프 축 이름에 단위를 붙이지 않습니다.
 

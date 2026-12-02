@@ -53,14 +53,14 @@ RX_MS = re.compile(r"^\s*\d+:\d+(\.\d+)?\s*$")
 KEY_VARS = {
     "HP_CompCurrentHz": "압축기 현재 Hz",
     "HP_CompTargetHz": "압축기 목표 Hz",
-    "HP_SuperHeatDegree": "과열도 [K]",
+    "HP_SuperHeatDegree": "흡입 과열도 [K]",
     "HP_EEV_Position": "EEV 개도",
     "HP_FanSpeed": "팬 속도",
     "Heatpump_DuctInTemp": "덕트 입구 온도",
     "Heatpump_DuctOutTemp": "덕트 출구 온도",
     "Heatpump_EvaInTemp": "증발기 입구 온도",
     "Heatpump_EvaOutTemp": "증발기 출구 온도",
-    "Heatpump_CompTemp": "압축기 토출(바디) 온도",
+    "Heatpump_CompTemp": "압축기 토출 온도",
     "Po_WD": "소비 전력",
     "E_WD": "적산 전력량",
 }
@@ -395,7 +395,7 @@ def diagnose_ams(R: Report, path: Path, label: str, srv, pre, cfg, fr) -> dict:
         med = float(v.median())
         R.add(f"  {std:<22s} {desc:<16s} {fmt_num(v.min()):>8s} / {fmt_num(med):>8s} / {fmt_num(v.max()):>8s}")
         if std == "HP_SuperHeatDegree" and med > 30:
-            R.flag("warn", f"과열도 중앙값 {med:.1f} — 통상 범위(수 K)를 크게 넘음, 로거가 ×10으로 저장했을 가능성 (배율 0.1 필요)")
+            R.flag("warn", f"흡입 과열도 중앙값 {med:.1f} — 통상 범위(수 K)를 크게 넘음, 로거가 ×10으로 저장했을 가능성 (배율 0.1 필요)")
         if "Temp" in std and med > 150:
             R.flag("warn", f"{std} 중앙값 {med:.0f} — 온도로 보기 어려움, 배율(×0.1) 누락 의심")
         if std == "Po_WD" and med > 5000:

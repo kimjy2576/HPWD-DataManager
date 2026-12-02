@@ -22,7 +22,7 @@
     "Heatpump_DuctOutTemp": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "T_Air_Cond_Out" },
     "Heatpump_EvaInTemp": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "T_Eva_In" },
     "Heatpump_EvaOutTemp": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "T_Eva_Out" },
-    "Heatpump_CompTemp": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "T_Comp_Body" },
+    "Heatpump_CompTemp": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "T_Comp_Out" },
     "d_currentABS_IqeRef": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "" },
     "HP_EEV_State": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "" },
     "HP_SuperHeatDegree": { "include": true, "weight": 1.0, "bias": 0.0, "rename": "" },
